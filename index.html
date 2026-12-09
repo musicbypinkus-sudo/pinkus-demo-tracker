@@ -1,1257 +1,2973 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <title>Agenda Familiar</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PINKUS // DEMO TRACKER &amp; A&amp;R PIPELINE</title>
 
-  <!-- Manifiesto PWA dinámico embebido para instalación en pantalla de inicio Android -->
-  <link rel="manifest" id="pwa-manifest" />
-
-  <!-- Tipografía Inter para máxima legibilidad móvil -->
+  <!-- Tipografías: Inter + JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'media',
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
           },
-        },
-      },
+          colors: {
+            canvas: '#090b0f',
+            surface: '#11151d',
+            elevated: '#181e29',
+            borderline: '#252e3f'
+          }
+        }
+      }
     };
   </script>
 
   <style>
+    :root {
+      color-scheme: dark;
+    }
+
     * {
-      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
     }
+
     body {
-      overscroll-behavior-y: contain;
+      background-color: #090b0f;
+      color: #e5e7eb;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      overflow-x: hidden;
     }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
+
+    /* Fuente monoespaciada tabular para BPM, tonalidad, fechas y días */
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
+
+    /* Scrollbar sutil de alto contraste */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b0f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #252e3f;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #36435c;
+    }
+
+    /* Badges de estado */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-working {
+      background: rgba(20, 184, 166, 0.14);
+      color: #5eead4;
+      border-color: rgba(20, 184, 166, 0.32);
+    }
+
+    .badge-borrador {
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    .badge-enviado {
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.28);
+    }
+
+    .badge-escuchado {
+      background: rgba(251, 191, 36, 0.12);
+      color: #fcd34d;
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .badge-followup {
+      background: rgba(168, 85, 247, 0.14);
+      color: #d8b4fe;
+      border-color: rgba(168, 85, 247, 0.32);
+    }
+
+    .badge-aceptado {
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .badge-rechazado {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.28);
+    }
+
+    .badge-archivado {
+      background: rgba(71, 85, 105, 0.18);
+      color: #94a3b8;
+      border-color: rgba(71, 85, 105, 0.3);
+    }
+
+    /* Tabla densa de alta legibilidad */
+    .dense-table th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      background: #141923;
+      border-bottom: 1px solid #252e3f;
+      padding: 10px 12px;
+      white-space: nowrap;
+    }
+
+    .dense-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(37, 46, 63, 0.65);
+      vertical-align: middle;
+      font-size: 13px;
+    }
+
+    .dense-table tbody tr:hover {
+      background: rgba(24, 30, 41, 0.85);
+    }
+
+    .spin-slow {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-blue-500/20">
+<body class="min-h-screen bg-canvas text-gray-100 flex flex-col">
 
-  <!-- Contenedor principal centrado tipo App nativa -->
-  <div class="min-h-screen max-w-lg mx-auto flex flex-col bg-white dark:bg-slate-900 shadow-sm relative pb-24">
-
-    <!-- =====================================================================
-         CABECERA COMPACTA FIJA (Mes/Año, Hoy, Sincronización, Vistas y Filtros)
-         ===================================================================== -->
-    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 pt-3 pb-2.5">
-      
-      <!-- Fila 1: Navegación de fecha + Botón Hoy + Estado Sync -->
-      <div class="flex items-center justify-between gap-2 mb-2.5">
-        <div class="flex items-center gap-1">
-          <button id="btn-prev" aria-label="Anterior" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-          </button>
-          <h1 id="header-title" class="text-base sm:text-lg font-bold tracking-tight capitalize min-w-[145px] text-center">
-            Cargando...
-          </h1>
-          <button id="btn-next" aria-label="Siguiente" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-          </button>
+  <!-- ===================================================================== -->
+  <!-- CABECERA SUPERIOR                                                     -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-borderline">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Identidad + Navegación de 4 vistas -->
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-elevated border border-borderline flex items-center justify-center p-1.5">
+            <!-- Isotipo Pinkus White -->
+            <svg viewBox="0 0 100 130" class="w-full h-full text-white" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Pinkus Logo">
+              <path d="M22 10 H56 C78 10 92 24 92 45 C92 66 78 80 56 80 H46 V120 L22 103 V66 L44 44 C48 40 53 38 58 38 C64 38 68 42 68 48 C68 54 64 58 58 58 H49 L34 73 V96 L35 97 V68 H56 C71 68 80 59 80 45 C80 31 71 22 56 22 H34 V52 L22 64 Z" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold text-sm tracking-wider text-white">PINKUS</span>
+            <span class="text-gray-600 font-mono-num text-xs">/</span>
+            <span class="font-mono-num text-xs text-gray-400 tracking-wide">DEMO TRACKER</span>
+            <span
+              id="connection-pill"
+              class="font-mono-num text-[10px] px-2 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+            >
+              GAS
+            </span>
+          </div>
         </div>
 
-        <div class="flex items-center gap-1.5">
-          <!-- Indicador de versión para confirmar despliegue en Apps Script -->
-          <span class="text-[10px] font-mono text-slate-400 dark:text-slate-600 select-none">v2.2</span>
-
-          <!-- Botón rápido volver a Hoy -->
-          <button id="btn-today" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">
-            Hoy
+        <nav class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-borderline" aria-label="Vistas principales">
+          <button
+            type="button"
+            data-view="submissions"
+            class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-elevated text-white border border-borderline"
+          >
+            <span>Envíos</span>
+            <span id="nav-count-submissions" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-canvas text-sky-300">0</span>
           </button>
-
-          <!-- Botón acceso a Tareas Pendientes (sin fecha) -->
-          <button id="btn-pending-view" title="Tareas pendientes sin fecha" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-            </svg>
-            <span id="pending-badge" class="px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">0</span>
+          <button
+            type="button"
+            data-view="releases"
+            class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition flex items-center gap-1.5"
+          >
+            <span>Releases</span>
+            <span id="nav-count-releases" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-canvas text-emerald-400">0</span>
           </button>
-
-          <!-- Botón Sincronizar ahora -->
-          <button id="btn-sync" title="Sincronizar con Google Sheets" class="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition relative">
-            <svg id="sync-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            <span id="sync-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
+          <button
+            type="button"
+            data-view="tracks"
+            class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition flex items-center gap-1.5"
+          >
+            <span>Tracks</span>
+            <span id="nav-count-tracks" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-canvas text-gray-400">0</span>
           </button>
-        </div>
+          <button
+            type="button"
+            data-view="labels"
+            class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition flex items-center gap-1.5"
+          >
+            <span>Sellos &amp; A&amp;R</span>
+            <span id="nav-count-labels" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-canvas text-gray-400">0</span>
+          </button>
+          <button
+            type="button"
+            data-view="pitch"
+            class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition flex items-center gap-1.5"
+          >
+            <span>Generador Pitch</span>
+          </button>
+        </nav>
       </div>
 
-      <!-- Fila 2: Selector de Vista (Semana | Mes | Día) -->
-      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 mb-2.5">
-        <button data-view="week" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Semana</button>
-        <button data-view="month" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Mes</button>
-        <button data-view="day" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Día</button>
-      </div>
+      <!-- Acciones principales -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          id="btn-sync-gmail"
+          class="px-3 py-2 rounded-lg text-xs font-semibold bg-elevated hover:bg-[#202837] text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5"
+          title="Sincronizar hilos y veredictos con Gmail"
+        >
+          <span id="icon-sync-gmail" class="font-mono-num">↻</span>
+          <span>Sync Gmail</span>
+        </button>
 
-      <!-- Fila 3: Filtro rápido por Persona (Todos, Unai, Ninbe, Eder, Familia) -->
-      <div id="person-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <!-- Se renderiza dinámicamente desde JS -->
-      </div>
-    </header>
+        <button
+          type="button"
+          id="btn-reload-data"
+          class="px-3 py-2 rounded-lg text-xs font-medium bg-elevated hover:bg-[#202837] text-gray-200 border border-borderline transition flex items-center gap-1.5"
+          title="Recargar datos desde Google Sheets"
+        >
+          <span id="icon-reload" class="font-mono-num">⟳</span>
+          <span>Recargar</span>
+        </button>
 
-    <!-- =====================================================================
-         CONTENEDOR PRINCIPAL DE VISTAS (Semana / Mes / Día)
-         ===================================================================== -->
-    <main id="main-content" class="flex-1 px-3 py-3">
-      <!-- Vista renderizada dinámicamente -->
-    </main>
+        <button
+          type="button"
+          id="btn-open-new-submission"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition flex items-center gap-1.5 shadow-sm"
+        >
+          <span class="font-mono-num font-bold">+</span>
+          <span>Nuevo Envío</span>
+        </button>
 
-    <!-- =====================================================================
-         BOTÓN FLOTANTE (FAB) "+" PARA PULGAR DERECHO
-         ===================================================================== -->
-    <button id="fab-add" aria-label="Añadir evento" class="fixed bottom-6 right-5 sm:right-[calc(50%-230px)] z-40 w-14 h-14 rounded-2xl bg-slate-900 dark:bg-blue-600 text-white shadow-lg shadow-slate-900/25 dark:shadow-blue-600/30 flex items-center justify-center active:scale-90 transition-transform">
-      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-      </svg>
-    </button>
-
-    <!-- =====================================================================
-         TOAST DE NOTIFICACIÓN RÁPIDA (Sustituye a alert())
-         ===================================================================== -->
-    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-      <div id="toast-msg" class="px-4 py-2.5 rounded-xl bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium shadow-lg whitespace-nowrap">
-        Evento guardado
+        <button
+          type="button"
+          id="btn-open-settings"
+          class="p-2 rounded-lg text-xs font-mono-num bg-elevated hover:bg-[#202837] text-gray-300 border border-borderline transition"
+          title="Ajustes de conexión y Modo Demo"
+          aria-label="Ajustes"
+        >
+          ⚙
+        </button>
       </div>
     </div>
 
-  </div>
+    <!-- Aviso de red / CORS / Modo Demo -->
+    <div id="status-banner" class="hidden border-t border-borderline bg-amber-500/10 text-amber-200 text-xs px-4 py-2">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span id="status-banner-text" class="font-mono-num"></span>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            id="btn-toggle-demo-inline"
+            class="underline font-semibold hover:text-white"
+          >
+            Alternar Modo Demo (Desire / Suanda Music)
+          </button>
+          <button
+            type="button"
+            id="btn-banner-settings"
+            class="underline font-semibold hover:text-white"
+          >
+            Ajustes
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
 
-  <!-- =======================================================================
-       MODAL RÁPIDO CREAR / EDITAR EVENTO (Bottom-sheet en móvil)
-       ======================================================================= -->
-  <div id="event-modal" class="fixed inset-0 z-50 hidden">
-    <div id="modal-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+  <!-- ===================================================================== -->
+  <!-- CONTENIDO PRINCIPAL                                                   -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-5 space-y-5">
 
-    <div class="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 p-5 max-h-[92vh] overflow-y-auto">
-      
-      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+    <!-- ------------------------------------------------------------------- -->
+    <!-- VISTA 1: ENVÍOS                                                     -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="view-submissions" class="space-y-5">
+      <!-- KPIs en tiempo real -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <button
+          type="button"
+          data-kpi-filter="ACTIVE"
+          class="kpi-card text-left bg-surface hover:bg-elevated border border-borderline rounded-xl p-3.5 transition"
+        >
+          <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Activos en pitching</div>
+          <div id="kpi-active" class="mt-1.5 font-mono-num text-2xl font-bold text-sky-400">0</div>
+          <div class="mt-1 text-[11px] text-gray-500 font-mono-num">Enviado · Escuchado · FU</div>
+        </button>
 
-      <div class="flex items-center justify-between mb-4">
-        <h2 id="modal-title" class="text-lg font-bold">Nuevo evento</h2>
-        <button id="btn-close-modal" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        <button
+          type="button"
+          data-kpi-filter="STALE_7D"
+          class="kpi-card text-left bg-surface hover:bg-elevated border border-borderline rounded-xl p-3.5 transition"
+        >
+          <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Sin respuesta +7 días</div>
+          <div id="kpi-stale" class="mt-1.5 font-mono-num text-2xl font-bold text-rose-400">0</div>
+          <div class="mt-1 text-[11px] text-gray-500 font-mono-num">Candidatos a follow-up</div>
+        </button>
+
+        <button
+          type="button"
+          data-kpi-filter="Escuchado/Pendiente"
+          class="kpi-card text-left bg-surface hover:bg-elevated border border-borderline rounded-xl p-3.5 transition"
+        >
+          <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Escuchados / en revisión</div>
+          <div id="kpi-listening" class="mt-1.5 font-mono-num text-2xl font-bold text-amber-300">0</div>
+          <div class="mt-1 text-[11px] text-gray-500 font-mono-num">Feedback o shortlist</div>
+        </button>
+
+        <button
+          type="button"
+          data-kpi-filter="Aceptado"
+          class="kpi-card text-left bg-surface hover:bg-elevated border border-borderline rounded-xl p-3.5 transition"
+        >
+          <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Aceptados / Releases</div>
+          <div id="kpi-accepted" class="mt-1.5 font-mono-num text-2xl font-bold text-emerald-400">0</div>
+          <div class="mt-1 text-[11px] text-gray-500 font-mono-num">Ver en pestaña Releases</div>
+        </button>
+
+        <button
+          type="button"
+          data-kpi-filter="Borrador"
+          class="kpi-card text-left bg-surface hover:bg-elevated border border-borderline rounded-xl p-3.5 transition col-span-2 sm:col-span-1"
+        >
+          <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Borradores pendientes</div>
+          <div id="kpi-drafts" class="mt-1.5 font-mono-num text-2xl font-bold text-slate-300">0</div>
+          <div class="mt-1 text-[11px] text-gray-500 font-mono-num">Por enviar desde Gmail</div>
         </button>
       </div>
 
-      <form id="event-form" class="space-y-4">
-        <input type="hidden" id="event-id" />
-
-        <!-- 1. Título del evento -->
-        <div>
-          <label for="event-title" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">¿Qué plan o cita es?</label>
-          <input type="text" id="event-title" required placeholder="Ej. Pediatra, Partido, Cena..." class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 text-base font-medium outline-none transition" />
-        </div>
-
-        <!-- 2. Selector táctil de Persona (Pills grandes con código de color) -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">¿Para quién es?</label>
-          <div id="modal-person-pills" class="grid grid-cols-2 gap-2"></div>
-          <input type="hidden" id="event-person" value="Unai" />
-        </div>
-
-        <!-- Interruptor Sin Fecha (Tarea Pendiente) -->
-        <label class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 cursor-pointer select-none">
-          <div>
-            <span class="text-sm font-semibold text-amber-900 dark:text-amber-200 block">Sin fecha (Tarea pendiente)</span>
-            <span class="text-[11px] text-amber-700/80 dark:text-amber-300/70">Guárdalo en pendientes hasta decidir día</span>
+      <!-- Filtros, ordenación y archivado en lote -->
+      <div class="bg-surface border border-borderline rounded-xl p-3.5 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <div class="lg:col-span-2">
+            <label for="filter-search" class="sr-only">Buscar track, sello, A&amp;R o notas</label>
+            <input
+              id="filter-search"
+              type="text"
+              placeholder="Buscar track, sello, A&R, feedback o link..."
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+            />
           </div>
-          <input type="checkbox" id="event-unscheduled" class="w-4 h-4 accent-amber-600 rounded" />
-        </label>
 
-        <!-- Bloque de Fecha y Hora (se oculta si es Tarea Pendiente) -->
-        <div id="schedule-fields" class="space-y-4">
-          <!-- 3. Fecha y Switch "Todo el día" -->
-          <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <select
+              id="filter-status"
+              aria-label="Filtrar por estado"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-gray-200 focus:outline-none focus:border-sky-500"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value="Borrador">Borrador</option>
+              <option value="Enviado">Enviado</option>
+              <option value="Escuchado/Pendiente">Escuchado/Pendiente</option>
+              <option value="Follow-up">Follow-up</option>
+              <option value="Rechazado">Rechazado</option>
+              <option value="Archivado">Archivado</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              id="filter-track"
+              aria-label="Filtrar por track"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-gray-200 focus:outline-none focus:border-sky-500"
+            >
+              <option value="ALL">Todos los tracks</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              id="filter-label"
+              aria-label="Filtrar por sello"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-gray-200 focus:outline-none focus:border-sky-500"
+            >
+              <option value="ALL">Todos los sellos</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              id="filter-sort"
+              aria-label="Ordenar envíos"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-gray-200 font-mono-num focus:outline-none focus:border-sky-500"
+            >
+              <option value="DATE_DESC">Fecha envío ↓ (Recientes)</option>
+              <option value="DATE_ASC">Fecha envío ↑ (Antiguos)</option>
+              <option value="DAYS_DESC">Días sin respuesta ↓</option>
+              <option value="TRACK_ASC">Track A → Z</option>
+              <option value="LABEL_ASC">Sello A → Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-borderline/60">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-xs text-gray-300 cursor-pointer select-none">
+              <input
+                id="filter-show-archived"
+                type="checkbox"
+                class="rounded border-borderline bg-canvas text-sky-500 focus:ring-0"
+              />
+              <span>Ver archivados</span>
+            </label>
+
+            <button
+              type="button"
+              id="btn-reset-filters"
+              class="text-xs font-mono-num text-gray-400 hover:text-white underline"
+            >
+              Limpiar filtros
+            </button>
+
+            <span id="table-summary-count" class="text-xs font-mono-num text-gray-400">
+              0 registros
+            </span>
+          </div>
+
+          <!-- Archivado en lote -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="bulk-selected-label" class="text-xs font-mono-num text-sky-300 hidden">
+              0 seleccionados
+            </span>
+            <button
+              type="button"
+              id="btn-bulk-archive"
+              disabled
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-elevated hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 disabled:opacity-40 disabled:pointer-events-none transition"
+            >
+              Archivar seleccionados
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bloque 1: Tabla densa de envíos activos -->
+      <div class="bg-surface border border-borderline rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="dense-table w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th class="w-9">
+                  <input
+                    id="select-all-submissions"
+                    type="checkbox"
+                    aria-label="Seleccionar todos los envíos visibles"
+                    class="rounded border-borderline bg-canvas"
+                  />
+                </th>
+                <th>Track</th>
+                <th>Sello &amp; A&amp;R</th>
+                <th>SoundCloud</th>
+                <th>Fechas</th>
+                <th>Sin resp.</th>
+                <th>Estado</th>
+                <th>Veredicto / Feedback</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="submissions-tbody">
+              <tr>
+                <td colspan="9" class="text-center py-10 text-gray-400 font-mono-num text-xs">
+                  Cargando pipeline de demos...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bloque 2 (separado): Demos en Working on it -->
+      <div id="working-on-it-section" class="bg-surface border border-teal-500/30 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-borderline flex flex-wrap items-center justify-between gap-2 bg-[#121922]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-teal-300">
+              Working on it · Demos en producción / Sin sello asignado
+            </h2>
+            <span id="working-summary-count" class="font-mono-num text-[11px] px-2 py-0.5 rounded bg-canvas text-teal-300 border border-teal-500/25">
+              0
+            </span>
+          </div>
+          <span class="text-[11px] text-gray-400">
+            Cuando decidas sello y tengas link privado, pulsa <strong class="text-gray-200">Asignar Sello / Editar</strong>.
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="dense-table w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th>Track</th>
+                <th>Especificaciones</th>
+                <th>Estado</th>
+                <th>Notas de estudio / Idea</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="working-tbody">
+              <tr>
+                <td colspan="5" class="text-center py-6 text-gray-500 font-mono-num text-xs">
+                  No hay demos en Working on it.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- VISTA 1B: RELEASES (DEMOS ACEPTADAS / FIRMADAS)                     -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="view-releases" class="hidden space-y-5">
+      <div class="bg-surface border border-emerald-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+              Calendario &amp; Pipeline de Releases
+            </h2>
+            <span id="releases-summary-count" class="font-mono-num text-[11px] px-2 py-0.5 rounded bg-canvas text-emerald-300 border border-emerald-500/30">
+              0
+            </span>
+          </div>
+          <p class="text-xs text-gray-400 mt-1">
+            Demos en estado <span class="text-emerald-300 font-semibold">Aceptado</span> separadas automáticamente del pitching activo. Pulsa <strong class="text-gray-200">Editar</strong> para asignar o actualizar su fecha de lanzamiento.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input
+            id="releases-search"
+            type="text"
+            placeholder="Filtrar release o sello..."
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+      </div>
+
+      <div class="bg-surface border border-borderline rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="dense-table w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th>Track</th>
+                <th>Sello &amp; A&amp;R</th>
+                <th>SoundCloud</th>
+                <th>Fecha Firma / Envío</th>
+                <th>Fecha Release</th>
+                <th>Estado</th>
+                <th>Notas / Contrato / Master</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="releases-tbody">
+              <tr>
+                <td colspan="8" class="text-center py-10 text-gray-400 font-mono-num text-xs">
+                  No hay releases confirmados todavía.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- VISTA 2: TRACKS                                                     -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="view-tracks" class="hidden space-y-5">
+      <div class="bg-surface border border-borderline rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+              Catálogo Maestro de Tracks
+            </h2>
+            <p class="text-xs text-gray-400">
+              Registra producciones de Pinkus con BPM, tonalidad, género y notas técnicas.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-focus-new-track"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
+          >
+            + Nuevo Track
+          </button>
+        </div>
+
+        <form id="quick-track-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <input
+            id="track-input-titulo"
+            type="text"
+            name="titulo"
+            required
+            placeholder="Título del track (ej. Desire)"
+            class="lg:col-span-2 px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="number"
+            name="bpm"
+            min="80"
+            max="180"
+            placeholder="BPM (ej. 138)"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="text"
+            name="tonalidad"
+            placeholder="Tonalidad (ej. Fm)"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="text"
+            name="genero"
+            placeholder="Género / Subgénero"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-elevated hover:bg-[#202837] text-sky-300 border border-sky-500/30 transition"
+          >
+            Guardar Track
+          </button>
+          <input
+            type="text"
+            name="notasProduccion"
+            placeholder="Notas técnicas / mix / master..."
+            class="sm:col-span-2 lg:col-span-6 px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+        </form>
+      </div>
+
+      <div id="tracks-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- VISTA 3: SELLOS & A&R                                               -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="view-labels" class="hidden space-y-5">
+      <div class="bg-surface border border-borderline rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+              Directorio de Sellos &amp; A&amp;R
+            </h2>
+            <p class="text-xs text-gray-400">
+              Registra sellos, contactos A&amp;R, emails y soporte previo para personalizar el pitch y auditar el historial.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-focus-new-label"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
+          >
+            + Nuevo Sello / A&amp;R
+          </button>
+        </div>
+
+        <form id="quick-label-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <input
+            id="label-input-name"
+            type="text"
+            name="selloSublabel"
+            required
+            placeholder="Sello / Sublabel (ej. Suanda Music)"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="text"
+            name="contactoAR"
+            placeholder="Contacto A&R"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="email"
+            name="emailAR"
+            required
+            placeholder="Email A&R (ej. demo@suandamusic.com)"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="text"
+            name="generosObjetivo"
+            placeholder="Géneros objetivo"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <input
+            type="text"
+            name="soportePrevio"
+            placeholder="Soporte previo"
+            class="px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-elevated hover:bg-[#202837] text-sky-300 border border-sky-500/30 transition"
+          >
+            Guardar Sello
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-surface border border-borderline rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="dense-table w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Sello / Sublabel</th>
+                <th>Contacto A&amp;R</th>
+                <th>Email</th>
+                <th>Géneros objetivo</th>
+                <th>Soporte previo</th>
+                <th>Envíos</th>
+                <th class="text-right">Historial</th>
+              </tr>
+            </thead>
+            <tbody id="labels-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- VISTA 4: GENERADOR PITCH                                            -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="view-pitch" class="hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Columna izquierda: Configuración -->
+        <div class="lg:col-span-5 bg-surface border border-borderline rounded-xl p-4 space-y-4">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+              Generador de Pitch Dinámico
+            </h2>
+            <p class="text-xs text-gray-400 mt-0.5">
+              Rellena automáticamente datos técnicos, soporte previo y enlace privado exclusivo para el sello.
+            </p>
+          </div>
+
+          <div class="space-y-3">
             <div>
-              <label for="event-date" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Fecha</label>
-              <input type="date" id="event-date" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
+              <label for="pitch-track-select" class="block text-xs font-semibold text-gray-300 mb-1">
+                1. Track
+              </label>
+              <select
+                id="pitch-track-select"
+                class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white focus:outline-none focus:border-sky-500"
+              ></select>
             </div>
 
-            <label class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer select-none h-[42px]">
-              <span class="text-sm font-medium">Todo el día</span>
-              <input type="checkbox" id="event-allday" class="w-4 h-4 accent-blue-600 rounded" />
+            <div>
+              <label for="pitch-label-select" class="block text-xs font-semibold text-gray-300 mb-1">
+                2. Sello / A&amp;R
+              </label>
+              <select
+                id="pitch-label-select"
+                class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white focus:outline-none focus:border-sky-500"
+              ></select>
+            </div>
+
+            <div id="pitch-history-warning" class="hidden p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 font-mono-num"></div>
+
+            <div>
+              <label for="pitch-sc-url" class="block text-xs font-semibold text-gray-300 mb-1">
+                3. Enlace privado SoundCloud (por track/sello)
+              </label>
+              <input
+                id="pitch-sc-url"
+                type="url"
+                placeholder="https://on.soundcloud.com/..."
+                class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-sky-300 placeholder-gray-500 focus:outline-none focus:border-sky-500"
+              />
+            </div>
+
+            <div>
+              <label for="pitch-extra-note" class="block text-xs font-semibold text-gray-300 mb-1">
+                4. Nota adicional (opcional)
+              </label>
+              <input
+                id="pitch-extra-note"
+                type="text"
+                placeholder="Ej. Extended + dub mix listos para master..."
+                class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+              />
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              id="btn-pitch-regenerate"
+              class="px-3 py-2 rounded-lg text-xs font-semibold bg-elevated hover:bg-[#202837] text-gray-200 border border-borderline transition"
+            >
+              Regenerar
+            </button>
+            <button
+              type="button"
+              id="btn-pitch-copy"
+              class="px-3 py-2 rounded-lg text-xs font-semibold bg-elevated hover:bg-[#202837] text-sky-300 border border-sky-500/30 transition"
+            >
+              Copiar Email
+            </button>
+            <button
+              type="button"
+              id="btn-pitch-save-draft"
+              class="flex-1 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
+            >
+              Guardar Envío + Crear Borrador Gmail
+            </button>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Vista previa editable -->
+        <div class="lg:col-span-7 bg-surface border border-borderline rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white">
+              Mensaje Listo para Gmail
+            </h2>
+            <span class="text-[11px] font-mono-num text-gray-400">Editable</span>
+          </div>
+
+          <div>
+            <label for="pitch-to" class="block text-[11px] font-mono-num uppercase text-gray-400 mb-1">
+              Para
+            </label>
+            <input
+              id="pitch-to"
+              type="text"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-gray-200 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+
+          <div>
+            <label for="pitch-subject" class="block text-[11px] font-mono-num uppercase text-gray-400 mb-1">
+              Asunto
+            </label>
+            <input
+              id="pitch-subject"
+              type="text"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-white focus:outline-none focus:border-sky-500"
+            />
+          </div>
+
+          <div>
+            <label for="pitch-body" class="block text-[11px] font-mono-num uppercase text-gray-400 mb-1">
+              Cuerpo del correo
+            </label>
+            <textarea
+              id="pitch-body"
+              rows="14"
+              class="w-full px-3 py-2.5 rounded-lg bg-canvas border border-borderline text-xs font-mono-num leading-relaxed text-gray-100 focus:outline-none focus:border-sky-500"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: NUEVO ENVÍO                                                    -->
+  <!-- ===================================================================== -->
+  <div id="modal-new-submission" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-surface border border-borderline rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-borderline pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Registrar Nuevo Envío o Demo en Estudio</h3>
+          <p class="text-xs text-gray-400">Si no indicas sello ni link SoundCloud, se guardará abajo como <span class="text-teal-300 font-semibold">Working on it</span>.</p>
+        </div>
+        <button type="button" data-close-modal="modal-new-submission" class="text-gray-400 hover:text-white font-mono-num text-lg px-2">
+          ✕
+        </button>
+      </div>
+
+      <form id="new-submission-form" class="space-y-4">
+        <!-- Bloque Track -->
+        <div class="bg-canvas/70 border border-borderline rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400">1. Track</span>
+            <label class="inline-flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+              <input id="toggle-new-track" type="checkbox" class="rounded border-borderline bg-surface" />
+              <span>Crear track nuevo al vuelo</span>
             </label>
           </div>
 
-          <!-- 4. Hora Inicio y Hora Fin -->
-          <div id="time-fields" class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="event-start" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Hora inicio</label>
-              <input type="time" id="event-start" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-            <div>
-              <label for="event-end" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Hora fin (opc.)</label>
-              <input type="time" id="event-end" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
+          <div id="existing-track-box">
+            <select
+              id="modal-track-select"
+              name="trackId"
+              class="w-full px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            ></select>
+          </div>
+
+          <div id="new-track-box" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input
+              type="text"
+              name="newTrackTitulo"
+              placeholder="Título del track *"
+              class="sm:col-span-2 px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
+            <input
+              type="number"
+              name="newTrackBpm"
+              placeholder="BPM"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs font-mono-num text-white"
+            />
+            <input
+              type="text"
+              name="newTrackKey"
+              placeholder="Tonalidad (Fm)"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs font-mono-num text-white"
+            />
+            <input
+              type="text"
+              name="newTrackGenre"
+              placeholder="Género / Subgénero"
+              class="sm:col-span-2 px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
+            <input
+              type="text"
+              name="newTrackNotes"
+              placeholder="Notas producción"
+              class="sm:col-span-2 px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
           </div>
         </div>
 
-        <!-- 5. Notas / Ubicación -->
-        <div>
-          <label for="event-notes" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Notas / Lugar (opcional)</label>
-          <input type="text" id="event-notes" placeholder="Ej. Llevar cartilla, Centro de Salud..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+        <!-- Bloque Sello / A&R -->
+        <div class="bg-canvas/70 border border-borderline rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400">2. Sello &amp; Contacto A&amp;R (Opcional)</span>
+            <label class="inline-flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+              <input id="toggle-new-label" type="checkbox" class="rounded border-borderline bg-surface" />
+              <span>Crear sello nuevo al vuelo</span>
+            </label>
+          </div>
+
+          <div id="existing-label-box">
+            <select
+              id="modal-label-select"
+              name="selloId"
+              class="w-full px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            >
+              <option value="">— Sin sello todavía (guardar como Working on it) —</option>
+            </select>
+          </div>
+
+          <div id="new-label-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              name="newLabelName"
+              placeholder="Sello / Sublabel (opcional si Working on it)"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
+            <input
+              type="text"
+              name="newLabelContact"
+              placeholder="Nombre A&R"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
+            <input
+              type="email"
+              name="newLabelEmail"
+              placeholder="Email A&R"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs font-mono-num text-white"
+            />
+            <input
+              type="text"
+              name="newLabelSupport"
+              placeholder="Soporte previo"
+              class="px-3 py-2 rounded-lg bg-surface border border-borderline text-xs text-white"
+            />
+          </div>
         </div>
 
-        <!-- Botones de acción -->
-        <div class="flex items-center gap-2.5 pt-2">
-          <button type="button" id="btn-delete-event" class="hidden px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 font-semibold text-sm hover:bg-red-100 dark:hover:bg-red-900/60 transition">
-            Eliminar
+        <!-- Link SoundCloud + Checkbox borrador automático -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-gray-300 mb-1">
+              3. Enlace privado SoundCloud (dejar vacío si aún está en Working on it)
+            </label>
+            <input
+              type="url"
+              name="soundCloudUrl"
+              placeholder="https://on.soundcloud.com/... (opcional si Working on it)"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-sky-300"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Notas iniciales / Feedback</label>
+            <input
+              type="text"
+              name="feedbackAR"
+              placeholder="Ej. Idea break melódico / extended mix"
+              class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white"
+            />
+          </div>
+
+          <div class="flex items-end pb-1">
+            <label class="inline-flex items-center gap-2 text-xs text-gray-200 cursor-pointer">
+              <input
+                type="checkbox"
+                name="createDraft"
+                checked
+                class="rounded border-borderline bg-canvas text-sky-500"
+              />
+              <span>Generar borrador automático en Gmail ahora mismo</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-borderline">
+          <button
+            type="button"
+            data-close-modal="modal-new-submission"
+            class="px-4 py-2 rounded-lg text-xs font-medium bg-elevated text-gray-300 hover:text-white"
+          >
+            Cancelar
           </button>
-          <button type="submit" id="btn-save-event" class="flex-1 py-3 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 text-white font-semibold text-sm shadow-md active:scale-[0.98] transition">
-            Guardar evento
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950"
+          >
+            Guardar
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- =======================================================================
-       LÓGICA COMPLETA DE LA APLICACIÓN (100% Nativa para Google Apps Script)
-       ======================================================================= -->
-  <script>
-    /**
-     * 1. CONFIGURACIÓN DE COLORES Y PERSONAS
-     * Código de colores: Unai (Azul), Ninbe (Verde), Eder (Rojo), Familia (Morado)
-     */
-    const PEOPLE = {
-      Unai: {
-        name: 'Unai',
-        bg: 'bg-blue-600',
-        softBg: 'bg-blue-50 dark:bg-blue-950/50',
-        border: 'border-blue-500',
-        text: 'text-blue-700 dark:text-blue-300',
-        dot: 'bg-blue-500',
-      },
-      Ninbe: {
-        name: 'Ninbe',
-        bg: 'bg-emerald-600',
-        softBg: 'bg-emerald-50 dark:bg-emerald-950/50',
-        border: 'border-emerald-500',
-        text: 'text-emerald-700 dark:text-emerald-300',
-        dot: 'bg-emerald-500',
-      },
-      Eder: {
-        name: 'Eder',
-        bg: 'bg-rose-600',
-        softBg: 'bg-rose-50 dark:bg-rose-950/50',
-        border: 'border-rose-500',
-        text: 'text-rose-700 dark:text-rose-300',
-        dot: 'bg-rose-500',
-      },
-      Familia: {
-        name: 'Familia',
-        bg: 'bg-purple-600',
-        softBg: 'bg-purple-50 dark:bg-purple-950/50',
-        border: 'border-purple-500',
-        text: 'text-purple-700 dark:text-purple-300',
-        dot: 'bg-purple-500',
-      },
-    };
+  <!-- ===================================================================== -->
+  <!-- MODAL: EDITAR ENVÍO                                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-edit-submission" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-surface border border-borderline rounded-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-borderline pb-3">
+        <div>
+          <h3 id="edit-sub-title" class="text-base font-bold text-white">Editar Envío</h3>
+          <p id="edit-sub-meta" class="text-xs font-mono-num text-gray-400"></p>
+        </div>
+        <button type="button" data-close-modal="modal-edit-submission" class="text-gray-400 hover:text-white font-mono-num text-lg px-2">
+          ✕
+        </button>
+      </div>
 
-    const MONTHS_ES = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-    ];
-    const DAYS_SHORT_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-    const DAYS_FULL_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      <form id="edit-submission-form" class="space-y-3">
+        <input type="hidden" name="envioId" />
 
-    const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Estado</label>
+          <select
+            name="estado"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white"
+          >
+            <option value="Working on it">Working on it</option>
+            <option value="Borrador">Borrador</option>
+            <option value="Enviado">Enviado</option>
+            <option value="Escuchado/Pendiente">Escuchado/Pendiente</option>
+            <option value="Follow-up">Follow-up</option>
+            <option value="Aceptado">Aceptado</option>
+            <option value="Rechazado">Rechazado</option>
+            <option value="Archivado">Archivado</option>
+          </select>
+        </div>
 
-    /**
-     * 2. ESTADO GLOBAL DE LA APLICACIÓN
-     */
-    const state = {
-      view: 'week',               // 'week' | 'month' | 'day' | 'pending'
-      selectedDate: new Date(),   // Fecha de referencia actual
-      filterPerson: 'ALL',        // 'ALL' | 'Unai' | 'Ninbe' | 'Eder' | 'Familia'
-      pendingSearch: '',          // Texto de búsqueda en tareas pendientes
-      events: [],                 // Lista de eventos y tareas sincronizados
-    };
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Sello &amp; A&amp;R asignado</label>
+          <select
+            name="selloId"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white"
+          >
+            <option value="">— Sin sello asignado (Working on it) —</option>
+          </select>
+        </div>
 
-    /**
-     * 3. UTILIDADES DE FECHAS (Locales sin desfases UTC)
-     */
-    function toISODate(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Enlace privado SoundCloud</label>
+          <input
+            type="url"
+            name="soundCloudUrl"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-sky-300"
+          />
+        </div>
 
-    function parseISODate(isoStr) {
-      const [y, m, d] = isoStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Fecha de Release (Lanzamiento)</label>
+          <input
+            type="date"
+            name="fechaRelease"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-emerald-300"
+          />
+        </div>
 
-    function addDays(date, days) {
-      const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      copy.setDate(copy.getDate() + days);
-      return copy;
-    }
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Veredicto automático / Etiqueta</label>
+          <input
+            type="text"
+            name="veredictoAuto"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-gray-200"
+          />
+        </div>
 
-    function getStartOfWeek(date) {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const day = d.getDay();
-      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-      return new Date(d.setDate(diff));
-    }
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Notas técnicas / Feedback del A&amp;R</label>
+          <textarea
+            name="feedbackAR"
+            rows="4"
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white"
+          ></textarea>
+        </div>
 
-    function isSameDay(d1, d2) {
-      return d1.getFullYear() === d2.getFullYear() &&
-             d1.getMonth() === d2.getMonth() &&
-             d1.getDate() === d2.getDate();
-    }
+        <label class="inline-flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+          <input type="checkbox" name="archivar" class="rounded border-borderline bg-canvas" />
+          <span>Archivar envío</span>
+        </label>
 
-    /**
-     * 4. DATOS INICIALES SI SE ABRE EN VISTA PREVIA FUERA DE GOOGLE
-     */
-    function generateMockEvents() {
-      const today = new Date();
-      const monday = getStartOfWeek(today);
-      return [
-        {
-          id: 'demo-1',
-          title: 'Pediatra revisión',
-          person: 'Eder',
-          date: toISODate(addDays(monday, 1)),
-          allDay: false,
-          startTime: '10:30',
-          endTime: '11:30',
-          notes: 'Centro de Salud - Llevar cartilla',
-        },
-        {
-          id: 'demo-2',
-          title: 'Partido Pádel',
-          person: 'Unai',
-          date: toISODate(addDays(monday, 2)),
-          allDay: false,
-          startTime: '19:00',
-          endTime: '20:30',
-          notes: 'Pista 3 Club Deportivo',
-        },
-        {
-          id: 'demo-3',
-          title: 'Pilates',
-          person: 'Ninbe',
-          date: toISODate(addDays(monday, 3)),
-          allDay: false,
-          startTime: '18:00',
-          endTime: '19:00',
-          notes: '',
-        },
-        {
-          id: 'demo-4',
-          title: 'Comida con los abuelos',
-          person: 'Familia',
-          date: toISODate(addDays(monday, 5)),
-          allDay: false,
-          startTime: '14:00',
-          endTime: '16:30',
-          notes: 'Llevar postre',
-        },
-        {
-          id: 'demo-pending-1',
-          title: 'Revisar seguro del coche',
-          person: 'Unai',
-          date: '',
-          allDay: false,
-          startTime: '',
-          endTime: '',
-          notes: 'Comparar presupuestos antes de renovar',
-        },
-        {
-          id: 'demo-pending-2',
-          title: 'Pedir cita dentista Eder',
-          person: 'Ninbe',
-          date: '',
-          allDay: false,
-          startTime: '',
-          endTime: '',
-          notes: 'Revisión semestral',
-        }
-      ];
-    }
-
-    /**
-     * 5. CAPA DE DATOS Y SINCRONIZACIÓN NATIVA CON GOOGLE APPS SCRIPT
-     */
-    function loadEvents() {
-      const cached = localStorage.getItem('agenda_cached_events');
-      if (cached) {
-        try {
-          state.events = JSON.parse(cached);
-        } catch (e) {}
-      }
-      render();
-
-      if (!IS_GAS_ENV) {
-        if (!state.events.length) {
-          state.events = generateMockEvents();
-          localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
-        }
-        render();
-        return;
-      }
-
-      updateSyncIndicator(true);
-      google.script.run
-        .withSuccessHandler((result) => {
-          updateSyncIndicator(false);
-          if (result && result.status === 'success') {
-            state.events = result.data || [];
-            localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
-            render();
-          } else {
-            showToast('Error al leer Google Sheets');
-          }
-        })
-        .withFailureHandler((err) => {
-          console.error(err);
-          updateSyncIndicator(false);
-          showToast('Sin conexión: mostrando copia local');
-        })
-        .getEvents();
-    }
-
-    function saveEventToBackend(eventObj, isEdit) {
-      if (isEdit) {
-        const idx = state.events.findIndex(e => e.id === eventObj.id);
-        if (idx !== -1) state.events[idx] = eventObj;
-      } else {
-        state.events.push(eventObj);
-      }
-      localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
-      render();
-
-      if (!IS_GAS_ENV) {
-        showToast(isEdit ? 'Evento actualizado' : 'Evento añadido');
-        return;
-      }
-
-      updateSyncIndicator(true);
-      google.script.run
-        .withSuccessHandler((result) => {
-          updateSyncIndicator(false);
-          if (result && result.status === 'success') {
-            showToast('Guardado en Google Sheets ✓');
-          } else {
-            showToast('Error al guardar en la hoja');
-          }
-        })
-        .withFailureHandler((err) => {
-          console.error(err);
-          updateSyncIndicator(false);
-          showToast('Error de conexión al guardar');
-        })
-        .saveEvent(eventObj, isEdit);
-    }
-
-    function deleteEventFromBackend(eventId) {
-      state.events = state.events.filter(e => e.id !== eventId);
-      localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
-      render();
-
-      if (!IS_GAS_ENV) {
-        showToast('Evento eliminado');
-        return;
-      }
-
-      updateSyncIndicator(true);
-      google.script.run
-        .withSuccessHandler((result) => {
-          updateSyncIndicator(false);
-          if (result && result.status === 'success') {
-            showToast('Eliminado de Google Sheets ✓');
-          } else {
-            showToast('Error al eliminar');
-          }
-        })
-        .withFailureHandler((err) => {
-          console.error(err);
-          updateSyncIndicator(false);
-          showToast('Error de conexión al eliminar');
-        })
-        .deleteEvent(eventId);
-    }
-
-    function updateSyncIndicator(isSpinning) {
-      const icon = document.getElementById('sync-icon');
-      if (isSpinning) {
-        icon.classList.add('animate-spin', 'text-blue-500');
-      } else {
-        icon.classList.remove('animate-spin', 'text-blue-500');
-      }
-    }
-
-    /**
-     * 6. FILTRADO Y ORDENACIÓN DE EVENTOS
-     */
-    function getFilteredEventsForDate(isoDate) {
-      if (!Array.isArray(state.events)) return [];
-      return state.events
-        .filter(ev => ev && typeof ev.date === 'string' && ev.date.trim() === isoDate)
-        .filter(ev => state.filterPerson === 'ALL' || ev.person === state.filterPerson)
-        .sort((a, b) => {
-          if (a.allDay && !b.allDay) return -1;
-          if (!a.allDay && b.allDay) return 1;
-          return String(a.startTime || '').localeCompare(String(b.startTime || ''));
-        });
-    }
-
-    function getPendingTasks() {
-      const query = state.pendingSearch.trim().toLowerCase();
-      return state.events
-        .map((ev, index) => ({ ...ev, _order: ev.rowIndex !== undefined ? ev.rowIndex : index }))
-        .filter(ev => !ev.date || ev.date.trim() === '')
-        .filter(ev => state.filterPerson === 'ALL' || ev.person === state.filterPerson)
-        .filter(ev => {
-          if (!query) return true;
-          return (ev.title || '').toLowerCase().includes(query) ||
-                 (ev.notes || '').toLowerCase().includes(query);
-        })
-        .sort((a, b) => b._order - a._order);
-    }
-
-    /**
-     * 7. RENDERIZADO DE LA INTERFAZ
-     */
-    function render() {
-      try {
-        renderHeader();
-        renderFilters();
-
-        const container = document.getElementById('main-content');
-        if (state.view === 'week') {
-          renderWeekView(container);
-        } else if (state.view === 'month') {
-          renderMonthView(container);
-        } else if (state.view === 'day') {
-          renderDayView(container);
-        } else {
-          renderPendingView(container);
-        }
-      } catch (err) {
-        console.error('Error de renderizado:', err);
-        document.getElementById('main-content').innerHTML = `
-          <div class="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 text-xs">
-            <p class="font-bold mb-1">Se detectó un dato antiguo en memoria:</p>
-            <p class="mb-3">${escapeHtml(err.message)}</p>
-            <button onclick="localStorage.removeItem('agenda_cached_events'); location.reload();" class="px-3 py-2 rounded-xl bg-red-600 text-white font-semibold">
-              Limpiar caché y recargar
-            </button>
-          </div>
-        `;
-      }
-    }
-
-    function renderHeader() {
-      const titleEl = document.getElementById('header-title');
-      const d = state.selectedDate;
-      const isPending = state.view === 'pending';
-
-      document.getElementById('btn-prev').classList.toggle('invisible', isPending);
-      document.getElementById('btn-next').classList.toggle('invisible', isPending);
-
-      if (isPending) {
-        titleEl.textContent = 'Tareas pendientes';
-      } else if (state.view === 'week') {
-        const start = getStartOfWeek(d);
-        const end = addDays(start, 6);
-        if (start.getMonth() === end.getMonth()) {
-          titleEl.textContent = `${MONTHS_ES[start.getMonth()]} ${start.getFullYear()}`;
-        } else {
-          titleEl.textContent = `${MONTHS_ES[start.getMonth()].slice(0, 3)} - ${MONTHS_ES[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
-        }
-      } else if (state.view === 'month') {
-        titleEl.textContent = `${MONTHS_ES[d.getMonth()]} ${d.getFullYear()}`;
-      } else {
-        titleEl.textContent = `${d.getDate()} ${MONTHS_ES[d.getMonth()]} ${d.getFullYear()}`;
-      }
-
-      const totalPending = state.events.filter(ev => !ev.date || ev.date.trim() === '').length;
-      document.getElementById('pending-badge').textContent = totalPending;
-
-      const pendingBtn = document.getElementById('btn-pending-view');
-      pendingBtn.className = isPending
-        ? 'flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-amber-500 text-white shadow-xs active:scale-95 transition'
-        : 'flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition';
-
-      document.getElementById('pending-badge').className = isPending
-        ? 'px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-white/25 text-white'
-        : 'px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300';
-
-      document.querySelectorAll('.view-tab').forEach(btn => {
-        const active = btn.dataset.view === state.view;
-        btn.className = active
-          ? 'view-tab py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition'
-          : 'view-tab py-1.5 text-xs font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition';
-      });
-    }
-
-    function renderFilters() {
-      const container = document.getElementById('person-filters');
-      const items = [
-        { key: 'ALL', label: 'Todos', dot: 'bg-slate-400' },
-        ...Object.values(PEOPLE).map(p => ({ key: p.name, label: p.name, dot: p.dot }))
-      ];
-
-      container.innerHTML = items.map(item => {
-        const isSelected = state.filterPerson === item.key;
-        const activeClasses = isSelected
-          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-semibold shadow-xs'
-          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700';
-
-        return `
-          <button onclick="setPersonFilter('${item.key}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs shrink-0 transition active:scale-95 ${activeClasses}">
-            <span class="w-2 h-2 rounded-full ${item.dot}"></span>
-            <span>${item.label}</span>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-borderline">
+          <button
+            type="button"
+            data-close-modal="modal-edit-submission"
+            class="px-4 py-2 rounded-lg text-xs font-medium bg-elevated text-gray-300 hover:text-white"
+          >
+            Cancelar
           </button>
-        `;
-      }).join('');
-    }
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950"
+          >
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    /**
-     * VISTA 1: SEMANAL (Lista Vertical Compacta optimizada para móvil)
-     */
-    function renderWeekView(container) {
-      const start = getStartOfWeek(state.selectedDate);
-      const today = new Date();
-      let html = `<div class="space-y-2.5">`;
+  <!-- ===================================================================== -->
+  <!-- MODAL: AJUSTES DE CONEXIÓN Y MODO DEMO                                -->
+  <!-- ===================================================================== -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-surface border border-borderline rounded-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-borderline pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Ajustes de Conexión</h3>
+          <p class="text-xs text-gray-400">Web App de Google Apps Script o Modo Demo de respaldo.</p>
+        </div>
+        <button type="button" data-close-modal="modal-settings" class="text-gray-400 hover:text-white font-mono-num text-lg px-2">
+          ✕
+        </button>
+      </div>
 
-      for (let i = 0; i < 7; i++) {
-        const currentDay = addDays(start, i);
-        const iso = toISODate(currentDay);
-        const isToday = isSameDay(currentDay, today);
-        const events = getFilteredEventsForDate(iso);
+      <form id="settings-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Google Apps Script Web App URL</label>
+          <input
+            type="url"
+            name="apiUrl"
+            required
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-sky-300"
+          />
+        </div>
 
-        const dayCardBorder = isToday
-          ? 'border-blue-500 dark:border-blue-500 ring-1 ring-blue-500/30 bg-blue-50/30 dark:bg-blue-950/15'
-          : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900';
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">API Token</label>
+          <input
+            type="text"
+            name="apiToken"
+            required
+            class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs font-mono-num text-white"
+          />
+        </div>
 
-        html += `
-          <div class="rounded-2xl border ${dayCardBorder} overflow-hidden transition">
-            <div class="flex items-center justify-between px-3.5 py-2 ${events.length > 0 ? 'border-b border-slate-100 dark:border-slate-800/80' : ''}">
-              <button onclick="openDayDetail('${iso}')" class="flex items-center gap-2 text-left">
-                <span class="text-xs font-bold uppercase tracking-wider ${isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}">
-                  ${DAYS_SHORT_ES[i]}
-                </span>
-                <span class="text-sm font-bold ${isToday ? 'bg-blue-600 text-white px-2 py-0.5 rounded-lg' : 'text-slate-800 dark:text-slate-200'}">
-                  ${currentDay.getDate()} ${MONTHS_ES[currentDay.getMonth()].slice(0, 3).toLowerCase()}
-                </span>
-                ${isToday ? '<span class="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 ml-1">Hoy</span>' : ''}
-              </button>
-
-              <button onclick="openNewEventModal('${iso}')" aria-label="Añadir evento el ${iso}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              </button>
-            </div>
-        `;
-
-        if (events.length === 0) {
-          html += `
-            <div onclick="openNewEventModal('${iso}')" class="px-3.5 py-2 text-xs text-slate-400 dark:text-slate-600 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-              Sin planes · Toca para añadir
-            </div>
-          `;
-        } else {
-          html += `<div class="divide-y divide-slate-100 dark:divide-slate-800/70">`;
-          events.forEach(ev => {
-            const p = PEOPLE[ev.person] || PEOPLE.Familia;
-            const timeLabel = ev.allDay
-              ? 'Todo el día'
-              : `${ev.startTime}${ev.endTime ? ' - ' + ev.endTime : ''}`;
-
-            html += `
-              <div onclick="openEditEventModal('${ev.id}')" class="flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 transition">
-                <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0 mt-0.5"></div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(ev.title)}</p>
-                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${p.softBg} ${p.text}">
-                      ${p.name}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    <span class="font-medium">${timeLabel}</span>
-                    ${ev.notes ? `<span class="truncate">· ${escapeHtml(ev.notes)}</span>` : ''}
-                  </div>
-                </div>
+        <div class="p-3 rounded-xl bg-canvas border border-borderline">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-white">Modo Demo (Desire / Suanda Music)</div>
+              <div class="text-[11px] text-gray-400">
+                Simula localmente sin red/CORS, incluyendo enlace automático de hilos externos con Desire y demo@suandamusic.com.
               </div>
-            `;
-          });
-          html += `</div>`;
-        }
-
-        html += `</div>`;
-      }
-
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    /**
-     * VISTA 2: MENSUAL (Cuadrícula compacta con indicadores + eventos del día debajo)
-     */
-    function renderMonthView(container) {
-      const year = state.selectedDate.getFullYear();
-      const month = state.selectedDate.getMonth();
-      const firstDayOfMonth = new Date(year, month, 1);
-      const startGrid = getStartOfWeek(firstDayOfMonth);
-      const today = new Date();
-      const selectedIso = toISODate(state.selectedDate);
-
-      let html = `
-        <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 mb-4">
-          <div class="grid grid-cols-7 text-center mb-1.5">
-            ${DAYS_SHORT_ES.map(d => `<span class="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">${d}</span>`).join('')}
-          </div>
-          <div class="grid grid-cols-7 gap-1">
-      `;
-
-      for (let i = 0; i < 42; i++) {
-        const cellDate = addDays(startGrid, i);
-        const isCurrentMonth = cellDate.getMonth() === month;
-        const iso = toISODate(cellDate);
-        const isToday = isSameDay(cellDate, today);
-        const isSelected = iso === selectedIso;
-        const dayEvents = getFilteredEventsForDate(iso);
-
-        let cellClasses = 'h-12 rounded-xl flex flex-col items-center justify-center relative transition active:scale-95 ';
-        if (isSelected) {
-          cellClasses += 'bg-slate-900 text-white dark:bg-blue-600 font-bold shadow-xs';
-        } else if (isToday) {
-          cellClasses += 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold ring-1 ring-blue-500/40';
-        } else if (isCurrentMonth) {
-          cellClasses += 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium';
-        } else {
-          cellClasses += 'text-slate-300 dark:text-slate-700';
-        }
-
-        const dotsHtml = dayEvents.slice(0, 4).map(ev => {
-          const p = PEOPLE[ev.person] || PEOPLE.Familia;
-          const dotColor = isSelected ? 'bg-white' : p.dot;
-          return `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>`;
-        }).join('');
-
-        html += `
-          <button onclick="selectMonthDate('${iso}')" class="${cellClasses}">
-            <span class="text-xs leading-none">${cellDate.getDate()}</span>
-            <div class="flex items-center gap-0.5 mt-1.5 h-1.5">
-              ${dotsHtml}
             </div>
+            <input type="checkbox" name="demoMode" class="rounded border-borderline bg-surface text-sky-500 w-4 h-4" />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-borderline">
+          <button
+            type="button"
+            id="btn-reset-demo-data"
+            class="px-3 py-2 rounded-lg text-xs font-mono-num bg-elevated hover:bg-[#202837] text-amber-300 border border-amber-500/30"
+          >
+            Restaurar datos demo
           </button>
-        `;
-      }
 
-      html += `</div></div>`;
-
-      // Desglose de eventos del día seleccionado debajo de la cuadrícula
-      const selectedEvents = getFilteredEventsForDate(selectedIso);
-      const selDateObj = state.selectedDate;
-
-      html += `
-        <div class="space-y-2">
-          <div class="flex items-center justify-between px-1">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              ${DAYS_FULL_ES[selDateObj.getDay()]}, ${selDateObj.getDate()} de ${MONTHS_ES[selDateObj.getMonth()]}
-            </h3>
-            <button onclick="openNewEventModal('${selectedIso}')" class="text-xs font-semibold text-blue-600 dark:text-blue-400">
-              + Añadir aquí
-            </button>
-          </div>
-      `;
-
-      if (selectedEvents.length === 0) {
-        html += `
-          <div onclick="openNewEventModal('${selectedIso}')" class="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-400 dark:text-slate-500 cursor-pointer">
-            No hay eventos este día · Toca para crear uno
-          </div>
-        `;
-      } else {
-        selectedEvents.forEach(ev => {
-          html += renderDetailedEventCard(ev);
-        });
-      }
-
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    /**
-     * VISTA 3: DIARIA (Desglose detallado de un día concreto)
-     */
-    function renderDayView(container) {
-      const iso = toISODate(state.selectedDate);
-      const events = getFilteredEventsForDate(iso);
-      const isToday = isSameDay(state.selectedDate, new Date());
-
-      let html = `
-        <div class="mb-3 flex items-center justify-between px-1">
           <div class="flex items-center gap-2">
-            <span class="text-sm font-bold text-slate-700 dark:text-slate-200">
-              ${DAYS_FULL_ES[state.selectedDate.getDay()]}
-            </span>
-            ${isToday ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">Hoy</span>' : ''}
-          </div>
-          <span class="text-xs text-slate-500 dark:text-slate-400">
-            ${events.length} ${events.length === 1 ? 'evento' : 'eventos'}
-          </span>
-        </div>
-      `;
-
-      if (events.length === 0) {
-        html += `
-          <div class="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
-            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Día libre sin planes</p>
-            <button onclick="openNewEventModal('${iso}')" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold">
-              Añadir primer evento
+            <button
+              type="button"
+              data-close-modal="modal-settings"
+              class="px-4 py-2 rounded-lg text-xs font-medium bg-elevated text-gray-300"
+            >
+              Cerrar
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950"
+            >
+              Guardar y Sincronizar
             </button>
           </div>
-        `;
-      } else {
-        html += `<div class="space-y-2.5">`;
-        events.forEach(ev => {
-          html += renderDetailedEventCard(ev);
-        });
-        html += `</div>`;
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOASTS                                                                -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE APLICACIÓN                                                  -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const DEFAULT_CONFIG = {
+        apiUrl: 'https://script.google.com/macros/s/AKfycbwnwf8FAgXl8M6sw9TT3dStbA44a04h6r4MwV4905d1CVs9MEl_NfYi45zgXkoYyLw/exec',
+        apiToken: 'PINKUS_STUDIO_2026',
+        demoMode: false
+      };
+
+      const STORAGE_KEYS = {
+        CONFIG: 'pinkus_tracker_config_v2',
+        DEMO_DB: 'pinkus_tracker_demo_db_v2'
+      };
+
+      function daysAgoIso(days) {
+        const d = new Date();
+        d.setDate(d.getDate() - days);
+        return d.toISOString().slice(0, 10);
       }
 
-      container.innerHTML = html;
-    }
+      function createInitialDemoData() {
+        return {
+          tracks: [
+            {
+              Track_ID: 'TRK-001',
+              Titulo: 'Desire',
+              BPM: 138,
+              Tonalidad: 'Fm',
+              Genero: 'Uplifting Trance',
+              Estado_Global: 'En pitching',
+              Notas_Produccion: 'Extended + radio edit. Hilo previo de correo listo con Suanda Music.'
+            },
+            {
+              Track_ID: 'TRK-002',
+              Titulo: 'No Tomorrow',
+              BPM: 128,
+              Tonalidad: 'Am',
+              Genero: 'Progressive / Melodic',
+              Estado_Global: 'Aceptado',
+              Notas_Produccion: 'Master cerrado a -8.2 LUFS. Firmado con Digital Empire.'
+            },
+            {
+              Track_ID: 'TRK-003',
+              Titulo: 'At The Party',
+              BPM: 132,
+              Tonalidad: 'Cm',
+              Genero: 'Tech Trance',
+              Estado_Global: 'En pitching',
+              Notas_Produccion: 'Enfoque club / peak time.'
+            },
+            {
+              Track_ID: 'TRK-004',
+              Titulo: 'Midnight Horizon (ID)',
+              BPM: 136,
+              Tonalidad: 'G#m',
+              Genero: 'Melodic Trance',
+              Estado_Global: 'En estudio',
+              Notas_Produccion: 'Falta pulir transición del segundo break y mastering.'
+            }
+          ],
+          labels: [
+            {
+              Sello_ID: 'LBL-001',
+              Sello_Sublabel: 'Suanda Music',
+              Contacto_AR: 'A&R Team',
+              Email_AR: 'demo@suandamusic.com',
+              Generos_Objetivo: 'Uplifting Trance · Vocal / Melodic',
+              Soporte_Previo: 'Suanda Radio support',
+              Notas_Sello: 'Correo de demos oficial: demo@suandamusic.com'
+            },
+            {
+              Sello_ID: 'LBL-002',
+              Sello_Sublabel: 'Digital Empire Records',
+              Contacto_AR: 'Nico',
+              Email_AR: 'nico@digitalempirerecords.com',
+              Generos_Objetivo: 'Melodic · Progressive · Trance',
+              Soporte_Previo: 'Signed EP + guestmix',
+              Notas_Sello: 'Contacto directo.'
+            },
+            {
+              Sello_ID: 'LBL-003',
+              Sello_Sublabel: 'Interplay Unity',
+              Contacto_AR: 'Tony',
+              Email_AR: 'ar@interplayrecords.com',
+              Generos_Objetivo: 'Progressive · Trance',
+              Soporte_Previo: 'Interplay Radio',
+              Notas_Sello: 'Extended mix con intro/outro limpios.'
+            }
+          ],
+          submissions: [
+            {
+              Envio_ID: 'ENV-001',
+              Track_ID: 'TRK-002',
+              Sello_ID: 'LBL-002',
+              SoundCloud_URL: 'https://on.soundcloud.com/pinkus-notomorrow-digitalempire',
+              Fecha_Envio: daysAgoIso(12),
+              Fecha_Ultimo_FollowUp: daysAgoIso(3),
+              Fecha_Release: '2026-12-18',
+              Estado: 'Aceptado',
+              Gmail_Thread_ID: 'thr_desire_demo_002',
+              Veredicto_Auto: 'AUTO: Aceptado / Interés de firma',
+              Feedback_AR: 'We would love to sign this one, please send the WAV master.',
+              Archivado: false
+            },
+            {
+              Envio_ID: 'ENV-002',
+              Track_ID: 'TRK-003',
+              Sello_ID: 'LBL-003',
+              SoundCloud_URL: 'https://on.soundcloud.com/pinkus-attheparty-interplay',
+              Fecha_Envio: daysAgoIso(8),
+              Fecha_Ultimo_FollowUp: '',
+              Fecha_Release: '',
+              Estado: 'Enviado',
+              Gmail_Thread_ID: 'thr_attheparty_003',
+              Veredicto_Auto: 'Enviado - Esperando escucha',
+              Feedback_AR: 'Enviado extended mix.',
+              Archivado: false
+            },
+            {
+              Envio_ID: 'ENV-003',
+              Track_ID: 'TRK-004',
+              Sello_ID: '',
+              SoundCloud_URL: '',
+              Fecha_Envio: '',
+              Fecha_Ultimo_FollowUp: '',
+              Fecha_Release: '',
+              Estado: 'Working on it',
+              Gmail_Thread_ID: '',
+              Veredicto_Auto: 'En estudio / Pendiente de sello',
+              Feedback_AR: 'Ajustando mezcla del lead principal antes de buscar sello.',
+              Archivado: false
+            }
+          ]
+        };
+      }
 
-    /**
-     * VISTA 4: TAREAS PENDIENTES (Sin fecha asignada, buscador y ordenación reciente)
-     */
-    function renderPendingView(container) {
-      const tasks = getPendingTasks();
+      const state = {
+        config: loadConfig(),
+        data: { tracks: [], labels: [], submissions: [] },
+        activeView: 'submissions',
+        kpiFilter: null,
+        filters: {
+          search: '',
+          status: 'ALL',
+          trackId: 'ALL',
+          labelId: 'ALL',
+          sort: 'DATE_DESC',
+          showArchived: false
+        },
+        selectedIds: new Set(),
+        isLoading: false,
+        usingFallback: false
+      };
 
-      let html = `
-        <div class="mb-3 space-y-2.5">
-          <!-- Buscador instantáneo -->
-          <div class="relative">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
-            </svg>
-            <input
-              type="search"
-              id="pending-search-input"
-              value="${escapeHtml(state.pendingSearch)}"
-              oninput="onPendingSearchInput(this.value)"
-              placeholder="Buscar tarea pendiente o nota..."
-              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-sm outline-none focus:ring-2 focus:ring-amber-500 transition"
-            />
-          </div>
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
+          if (!raw) return { ...DEFAULT_CONFIG };
+          return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+        } catch (e) {
+          return { ...DEFAULT_CONFIG };
+        }
+      }
 
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              ${tasks.length} ${tasks.length === 1 ? 'tarea pendiente' : 'tareas pendientes'}
-            </span>
-            <button onclick="openNewEventModal(null, true)" class="text-xs font-semibold text-amber-600 dark:text-amber-400">
-              + Nueva pendiente
-            </button>
-          </div>
-        </div>
-      `;
+      function saveConfig(newCfg) {
+        state.config = { ...DEFAULT_CONFIG, ...newCfg };
+        try {
+          localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+        } catch (e) {
+          // Ignorar errores de almacenamiento restringido
+        }
+      }
 
-      if (tasks.length === 0) {
-        html += `
-          <div class="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
-            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">
-              ${state.pendingSearch ? 'No hay tareas que coincidan con tu búsqueda' : 'No hay tareas pendientes sin fecha'}
-            </p>
-            ${!state.pendingSearch ? `
-              <button onclick="openNewEventModal(null, true)" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold">
-                Apuntar tarea pendiente
-              </button>
-            ` : ''}
-          </div>
-        `;
-      } else {
-        html += `<div class="space-y-2.5">`;
-        tasks.forEach(task => {
-          const p = PEOPLE[task.person] || PEOPLE.Familia;
-          html += `
-            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs flex items-start gap-3">
-              <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0"></div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${p.softBg} ${p.text}">
-                    ${p.name}
-                  </span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
-                    Sin fecha
-                  </span>
+      function loadDemoDb() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.DEMO_DB);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.submissions)) return parsed;
+          }
+        } catch (e) {
+          // Usar datos en memoria
+        }
+        const fresh = createInitialDemoData();
+        saveDemoDb(fresh);
+        return fresh;
+      }
+
+      function saveDemoDb(db) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.DEMO_DB, JSON.stringify(db));
+        } catch (e) {
+          // Ignorar errores de almacenamiento restringido
+        }
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* TOASTS Y AVISO DE CONEXIÓN                                          */
+      /* ------------------------------------------------------------------- */
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const palette = {
+          info: 'bg-elevated border-sky-500/40 text-sky-200',
+          success: 'bg-elevated border-emerald-500/40 text-emerald-200',
+          warning: 'bg-elevated border-amber-500/40 text-amber-200',
+          error: 'bg-elevated border-rose-500/40 text-rose-200'
+        };
+        toast.className = `px-4 py-3 rounded-xl border text-xs font-mono-num shadow-lg transition-all ${palette[type] || palette.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 3600);
+      }
+
+      function updateConnectionBadge() {
+        const pill = document.getElementById('connection-pill');
+        const banner = document.getElementById('status-banner');
+        const bannerText = document.getElementById('status-banner-text');
+        const isGasNative = Boolean(window.google && window.google.script && window.google.script.run);
+
+        if (state.config.demoMode) {
+          pill.textContent = 'DEMO';
+          pill.className = 'font-mono-num text-[10px] px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/35';
+          banner.classList.remove('hidden');
+          bannerText.textContent = 'Modo Demo activo: simulando base de datos y enlace Gmail de Desire / Suanda Music (demo@suandamusic.com).';
+        } else if (isGasNative) {
+          pill.textContent = 'GAS';
+          pill.className = 'font-mono-num text-[10px] px-2 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
+          banner.classList.add('hidden');
+        } else if (state.usingFallback) {
+          pill.textContent = 'LOCAL';
+          pill.className = 'font-mono-num text-[10px] px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/35';
+          banner.classList.remove('hidden');
+          bannerText.textContent = 'Sin conexión directa con Google Apps Script desde este iframe (red/CORS). Trabajando en respaldo local sin bloquear la app.';
+        } else {
+          pill.textContent = 'LIVE';
+          pill.className = 'font-mono-num text-[10px] px-2 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
+          banner.classList.add('hidden');
+        }
+      }
+
+      function hasGasBridge() {
+        return Boolean(window.google && window.google.script && window.google.script.run);
+      }
+
+      function runGasMethod(methodName, ...args) {
+        return new Promise((resolve, reject) => {
+          window.google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)[methodName](...args);
+        });
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* CAPA API (GOOGLE APPS SCRIPT NATIVO + FETCH + MODO DEMO)            */
+      /* ------------------------------------------------------------------- */
+      async function apiGetState() {
+        if (state.config.demoMode) {
+          state.usingFallback = false;
+          return loadDemoDb();
+        }
+
+        if (hasGasBridge()) {
+          const json = await runGasMethod('clientGetState');
+          if (!json || json.ok === false || !json.data) {
+            throw new Error(json && json.error ? json.error : 'Error leyendo Sheets');
+          }
+          state.usingFallback = false;
+          return json.data;
+        }
+
+        const sep = state.config.apiUrl.includes('?') ? '&' : '?';
+        const url = `${state.config.apiUrl}${sep}action=api&token=${encodeURIComponent(state.config.apiToken)}&_t=${Date.now()}`;
+
+        try {
+          const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const json = await resp.json();
+          if (!json || json.ok === false || !json.data) {
+            throw new Error(json && json.error ? json.error : 'Respuesta inválida');
+          }
+          state.usingFallback = false;
+          return json.data;
+        } catch (err) {
+          console.warn('Fallo conexión GAS, usando respaldo local:', err);
+          state.usingFallback = true;
+          return loadDemoDb();
+        }
+      }
+
+      async function apiPostAction(action, payload = {}) {
+        if (state.config.demoMode || state.usingFallback) {
+          const db = loadDemoDb();
+          const result = executeLocalAction(db, action, payload);
+          saveDemoDb(db);
+          return { ok: true, result, data: db };
+        }
+
+        if (hasGasBridge()) {
+          const json = await runGasMethod('clientPostAction', action, payload);
+          if (!json || json.ok === false) {
+            throw new Error(json && json.error ? json.error : 'Error ejecutando acción en GAS');
+          }
+          return json;
+        }
+
+        try {
+          const resp = await fetch(state.config.apiUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              token: state.config.apiToken,
+              action,
+              payload
+            })
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const json = await resp.json();
+          if (!json || json.ok === false) {
+            throw new Error(json && json.error ? json.error : 'Error en acción POST');
+          }
+          return json;
+        } catch (err) {
+          console.warn('Fallo POST GAS, aplicando en respaldo local:', err);
+          state.usingFallback = true;
+          updateConnectionBadge();
+          const db = loadDemoDb();
+          const result = executeLocalAction(db, action, payload);
+          saveDemoDb(db);
+          showToast('Guardado en respaldo local (sin conexión directa a GAS)', 'warning');
+          return { ok: true, result, data: db };
+        }
+      }
+
+      function nextSequentialId(list, idField, prefix) {
+        let max = 0;
+        list.forEach(item => {
+          const m = String(item[idField] || '').match(/(\d+)$/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > max) max = n;
+          }
+        });
+        return `${prefix}${String(max + 1).padStart(3, '0')}`;
+      }
+
+      function executeLocalAction(db, action, payload) {
+        const today = new Date().toISOString().slice(0, 10);
+
+        if (action === 'createSubmission') {
+          let trackId = payload.trackId;
+          let trackTitle = payload.titulo || 'Untitled';
+          if (!trackId) {
+            trackId = nextSequentialId(db.tracks, 'Track_ID', 'TRK-');
+            db.tracks.push({
+              Track_ID: trackId,
+              Titulo: trackTitle,
+              BPM: payload.bpm || '',
+              Tonalidad: payload.tonalidad || '',
+              Genero: payload.genero || '',
+              Estado_Global: 'En pitching',
+              Notas_Produccion: payload.notasProduccion || ''
+            });
+          } else {
+            const foundT = db.tracks.find(t => t.Track_ID === trackId);
+            if (foundT) trackTitle = foundT.Titulo;
+          }
+
+          let selloId = payload.selloId || '';
+          let labelName = payload.selloSublabel || '';
+          let labelEmail = payload.emailAR || '';
+          if (!selloId && (labelName || labelEmail)) {
+            selloId = nextSequentialId(db.labels, 'Sello_ID', 'LBL-');
+            db.labels.push({
+              Sello_ID: selloId,
+              Sello_Sublabel: labelName || 'Label',
+              Contacto_AR: payload.contactoAR || 'A&R Team',
+              Email_AR: labelEmail,
+              Generos_Objetivo: payload.generosObjetivo || '',
+              Soporte_Previo: payload.soportePrevio || '',
+              Notas_Sello: ''
+            });
+          } else if (selloId) {
+            const foundL = db.labels.find(l => l.Sello_ID === selloId);
+            if (foundL) {
+              labelName = foundL.Sello_Sublabel;
+              labelEmail = foundL.Email_AR || labelEmail;
+            }
+          }
+
+          const scUrlClean = (payload.soundCloudUrl || '').trim();
+          const isWorkingOnIt = !selloId && !scUrlClean;
+          const envioId = nextSequentialId(db.submissions, 'Envio_ID', 'ENV-');
+
+          if (isWorkingOnIt) {
+            db.submissions.unshift({
+              Envio_ID: envioId,
+              Track_ID: trackId,
+              Sello_ID: '',
+              SoundCloud_URL: '',
+              Fecha_Envio: '',
+              Fecha_Ultimo_FollowUp: '',
+              Fecha_Release: '',
+              Estado: 'Working on it',
+              Gmail_Thread_ID: '',
+              Veredicto_Auto: 'En estudio / Pendiente de sello',
+              Feedback_AR: payload.feedbackAR || payload.notasProduccion || '',
+              Archivado: false
+            });
+            return { envioId, trackId, selloId: '', workingOnIt: true };
+          }
+
+          const matchesDesireSuanda =
+            String(trackTitle).toLowerCase().includes('desire') &&
+            (String(labelEmail).toLowerCase().includes('suandamusic') ||
+              String(labelName).toLowerCase().includes('suanda'));
+
+          let estado = payload.createDraft === false ? 'Enviado' : 'Borrador';
+          let threadId = '';
+          let veredicto = payload.createDraft === false ? 'Enviado - Esperando escucha' : 'Borrador creado en Gmail';
+          let feedback = payload.feedbackAR || '';
+
+          if (payload.createDraft === false && matchesDesireSuanda) {
+            estado = 'Escuchado/Pendiente';
+            threadId = 'thr_suanda_desire_live';
+            veredicto = 'AUTO: Escuchado / Revisar feedback';
+            feedback = 'Hilo Gmail enlazado automáticamente (Desire -> demo@suandamusic.com): Checked Desire, really nice melody, reviewing for upcoming schedule.';
+          }
+
+          db.submissions.unshift({
+            Envio_ID: envioId,
+            Track_ID: trackId,
+            Sello_ID: selloId,
+            SoundCloud_URL: scUrlClean,
+            Fecha_Envio: payload.createDraft === false ? daysAgoIso(2) : today,
+            Fecha_Ultimo_FollowUp: '',
+            Fecha_Release: payload.fechaRelease || '',
+            Estado: estado,
+            Gmail_Thread_ID: threadId,
+            Veredicto_Auto: veredicto,
+            Feedback_AR: feedback,
+            Archivado: false
+          });
+
+          return { envioId, trackId, selloId };
+        }
+
+        if (action === 'updateSubmission') {
+          const sub = db.submissions.find(s => s.Envio_ID === payload.envioId);
+          if (sub) {
+            const wasWorking = sub.Estado === 'Working on it';
+            if (payload.selloId !== undefined) sub.Sello_ID = payload.selloId;
+            if (payload.estado !== undefined) sub.Estado = payload.estado;
+            if (payload.soundCloudUrl !== undefined) sub.SoundCloud_URL = payload.soundCloudUrl;
+            if (payload.fechaRelease !== undefined) sub.Fecha_Release = payload.fechaRelease;
+            if (payload.veredictoAuto !== undefined) sub.Veredicto_Auto = payload.veredictoAuto;
+            if (payload.feedbackAR !== undefined) sub.Feedback_AR = payload.feedbackAR;
+            if (wasWorking && sub.Estado !== 'Working on it' && sub.Estado !== 'Borrador' && !sub.Fecha_Envio) {
+              sub.Fecha_Envio = today;
+              if (!sub.Gmail_Thread_ID && sub.Sello_ID) {
+                sub.Gmail_Thread_ID = `thr_${sub.Envio_ID.toLowerCase()}_linked`;
+                sub.Veredicto_Auto = 'Hilo Gmail enlazado automáticamente';
+              }
+            }
+            if (payload.archivar !== undefined) {
+              sub.Archivado = Boolean(payload.archivar);
+              if (sub.Archivado) sub.Estado = 'Archivado';
+            }
+          }
+          return { updated: payload.envioId };
+        }
+
+        if (action === 'logFollowUp') {
+          const sub = db.submissions.find(s => s.Envio_ID === payload.envioId);
+          if (sub) {
+            sub.Fecha_Ultimo_FollowUp = today;
+            sub.Estado = 'Follow-up';
+            sub.Veredicto_Auto = 'Follow-up registrado';
+          }
+          return { followedUp: payload.envioId };
+        }
+
+        if (action === 'bulkArchive') {
+          const set = new Set(payload.envioIds || []);
+          let count = 0;
+          db.submissions.forEach(s => {
+            if (set.has(s.Envio_ID)) {
+              s.Archivado = true;
+              s.Estado = 'Archivado';
+              count++;
+            }
+          });
+          return { archivedCount: count };
+        }
+
+        if (action === 'upsertTrack') {
+          const trackId = nextSequentialId(db.tracks, 'Track_ID', 'TRK-');
+          db.tracks.push({
+            Track_ID: trackId,
+            Titulo: payload.titulo,
+            BPM: payload.bpm || '',
+            Tonalidad: payload.tonalidad || '',
+            Genero: payload.genero || '',
+            Estado_Global: 'En pitching',
+            Notas_Produccion: payload.notasProduccion || ''
+          });
+          return { trackId };
+        }
+
+        if (action === 'upsertLabel') {
+          const selloId = nextSequentialId(db.labels, 'Sello_ID', 'LBL-');
+          db.labels.push({
+            Sello_ID: selloId,
+            Sello_Sublabel: payload.selloSublabel,
+            Contacto_AR: payload.contactoAR || '',
+            Email_AR: payload.emailAR || '',
+            Generos_Objetivo: payload.generosObjetivo || '',
+            Soporte_Previo: payload.soportePrevio || '',
+            Notas_Sello: ''
+          });
+          return { selloId };
+        }
+
+        if (action === 'syncGmail') {
+          let updated = 0;
+          db.submissions.forEach(sub => {
+            if (sub.Archivado) return;
+            if (sub.Estado === 'Borrador') {
+              sub.Estado = 'Enviado';
+              sub.Fecha_Envio = sub.Fecha_Envio || today;
+              sub.Gmail_Thread_ID = sub.Gmail_Thread_ID || `thr_${sub.Envio_ID.toLowerCase()}`;
+              sub.Veredicto_Auto = 'Enviado - Esperando escucha';
+              updated++;
+            }
+          });
+          return { updated };
+        }
+
+        return {};
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* HELPERS DE DOMINIO                                                  */
+      /* ------------------------------------------------------------------- */
+      function computeDaysWithoutReply(sub) {
+        const activeStates = ['Enviado', 'Escuchado/Pendiente', 'Follow-up'];
+        if (!activeStates.includes(sub.Estado)) return null;
+        const baseStr = sub.Fecha_Ultimo_FollowUp || sub.Fecha_Envio;
+        if (!baseStr) return null;
+        const base = new Date(`${baseStr}T00:00:00`);
+        if (isNaN(base.getTime())) return null;
+        const now = new Date();
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.max(0, Math.floor((todayMidnight - base) / (1000 * 60 * 60 * 24)));
+      }
+
+      function isArchived(sub) {
+        return sub.Archivado === true || String(sub.Archivado).toUpperCase() === 'TRUE' || sub.Estado === 'Archivado';
+      }
+
+      function statusBadgeHtml(estado) {
+        const map = {
+          'Working on it': 'badge-working',
+          'Borrador': 'badge-borrador',
+          'Enviado': 'badge-enviado',
+          'Escuchado/Pendiente': 'badge-escuchado',
+          'Follow-up': 'badge-followup',
+          'Aceptado': 'badge-aceptado',
+          'Rechazado': 'badge-rechazado',
+          'Archivado': 'badge-archivado'
+        };
+        const cls = map[estado] || 'badge-borrador';
+        return `<span class="badge ${cls}">${escapeHtml(estado || 'Borrador')}</span>`;
+      }
+
+      function daysBadgeHtml(days) {
+        if (days === null || days === undefined) {
+          return `<span class="font-mono-num text-xs text-gray-500">—</span>`;
+        }
+        let color = 'text-sky-300';
+        if (days >= 10) color = 'text-rose-400 font-bold';
+        else if (days >= 7) color = 'text-amber-300 font-semibold';
+        return `<span class="font-mono-num text-xs ${color}">${days}d</span>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getMaps() {
+        const trackMap = Object.fromEntries((state.data.tracks || []).map(t => [t.Track_ID, t]));
+        const labelMap = Object.fromEntries((state.data.labels || []).map(l => [l.Sello_ID, l]));
+        return { trackMap, labelMap };
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* RENDERIZADO DE VISTAS                                               */
+      /* ------------------------------------------------------------------- */
+      function renderAll() {
+        updateConnectionBadge();
+        updateNavCounts();
+        renderKPIs();
+        populateFilterSelects();
+        renderSubmissionsTable();
+        renderReleasesTable();
+        renderWorkingOnItTable();
+        renderTracksView();
+        renderLabelsView();
+        populatePitchSelectors();
+      }
+
+      function updateNavCounts() {
+        const allSubs = state.data.submissions || [];
+        const activePitchingSubs = allSubs.filter(s => !isArchived(s) && s.Estado !== 'Working on it' && s.Estado !== 'Aceptado');
+        const releaseSubs = allSubs.filter(s => !isArchived(s) && s.Estado === 'Aceptado');
+        document.getElementById('nav-count-submissions').textContent = activePitchingSubs.length;
+        document.getElementById('nav-count-releases').textContent = releaseSubs.length;
+        document.getElementById('nav-count-tracks').textContent = (state.data.tracks || []).length;
+        document.getElementById('nav-count-labels').textContent = (state.data.labels || []).length;
+      }
+
+      function renderKPIs() {
+        const allNonArchived = (state.data.submissions || []).filter(s => !isArchived(s));
+        const pitchingSubs = allNonArchived.filter(s => s.Estado !== 'Working on it' && s.Estado !== 'Aceptado');
+        document.getElementById('kpi-active').textContent =
+          pitchingSubs.filter(s => ['Enviado', 'Escuchado/Pendiente', 'Follow-up'].includes(s.Estado)).length;
+        document.getElementById('kpi-stale').textContent =
+          pitchingSubs.filter(s => {
+            const d = computeDaysWithoutReply(s);
+            return d !== null && d >= 7;
+          }).length;
+        document.getElementById('kpi-listening').textContent =
+          pitchingSubs.filter(s => s.Estado === 'Escuchado/Pendiente').length;
+        document.getElementById('kpi-accepted').textContent =
+          allNonArchived.filter(s => s.Estado === 'Aceptado').length;
+        document.getElementById('kpi-drafts').textContent =
+          pitchingSubs.filter(s => s.Estado === 'Borrador').length;
+
+        document.querySelectorAll('.kpi-card').forEach(card => {
+          const key = card.getAttribute('data-kpi-filter');
+          card.classList.toggle('ring-2', state.kpiFilter === key);
+          card.classList.toggle('ring-sky-500', state.kpiFilter === key);
+        });
+      }
+
+      function populateFilterSelects() {
+        const trackSel = document.getElementById('filter-track');
+        const labelSel = document.getElementById('filter-label');
+        const prevTrack = state.filters.trackId;
+        const prevLabel = state.filters.labelId;
+
+        trackSel.innerHTML = `<option value="ALL">Todos los tracks</option>` +
+          (state.data.tracks || []).map(t =>
+            `<option value="${escapeHtml(t.Track_ID)}" ${prevTrack === t.Track_ID ? 'selected' : ''}>${escapeHtml(t.Titulo)}</option>`
+          ).join('');
+
+        labelSel.innerHTML = `<option value="ALL">Todos los sellos</option>` +
+          (state.data.labels || []).map(l =>
+            `<option value="${escapeHtml(l.Sello_ID)}" ${prevLabel === l.Sello_ID ? 'selected' : ''}>${escapeHtml(l.Sello_Sublabel)}</option>`
+          ).join('');
+      }
+
+      function getFilteredSubmissions() {
+        const { trackMap, labelMap } = getMaps();
+        const q = state.filters.search.trim().toLowerCase();
+
+        let list = (state.data.submissions || [])
+          .filter(sub => sub.Estado !== 'Working on it' && sub.Estado !== 'Aceptado')
+          .map(sub => {
+            const track = trackMap[sub.Track_ID] || {};
+            const label = labelMap[sub.Sello_ID] || {};
+            return {
+              ...sub,
+              _track: track,
+              _label: label,
+              _days: computeDaysWithoutReply(sub),
+              _archived: isArchived(sub)
+            };
+          });
+
+        if (!state.filters.showArchived) {
+          list = list.filter(i => !i._archived);
+        }
+
+        if (state.kpiFilter) {
+          if (state.kpiFilter === 'ACTIVE') {
+            list = list.filter(i => ['Enviado', 'Escuchado/Pendiente', 'Follow-up'].includes(i.Estado));
+          } else if (state.kpiFilter === 'STALE_7D') {
+            list = list.filter(i => i._days !== null && i._days >= 7);
+          } else {
+            list = list.filter(i => i.Estado === state.kpiFilter);
+          }
+        }
+
+        if (state.filters.status !== 'ALL') {
+          list = list.filter(i => i.Estado === state.filters.status);
+        }
+        if (state.filters.trackId !== 'ALL') {
+          list = list.filter(i => i.Track_ID === state.filters.trackId);
+        }
+        if (state.filters.labelId !== 'ALL') {
+          list = list.filter(i => i.Sello_ID === state.filters.labelId);
+        }
+
+        if (q) {
+          list = list.filter(i => {
+            const haystack = [
+              i._track.Titulo,
+              i._track.Genero,
+              i._label.Sello_Sublabel,
+              i._label.Contacto_AR,
+              i._label.Email_AR,
+              i.SoundCloud_URL,
+              i.Veredicto_Auto,
+              i.Feedback_AR
+            ].join(' ').toLowerCase();
+            return haystack.includes(q);
+          });
+        }
+
+        const sort = state.filters.sort;
+        list.sort((a, b) => {
+          if (sort === 'DATE_ASC') return String(a.Fecha_Envio || '').localeCompare(String(b.Fecha_Envio || ''));
+          if (sort === 'DAYS_DESC') return (b._days ?? -1) - (a._days ?? -1);
+          if (sort === 'TRACK_ASC') return String(a._track.Titulo || '').localeCompare(String(b._track.Titulo || ''));
+          if (sort === 'LABEL_ASC') return String(a._label.Sello_Sublabel || '').localeCompare(String(b._label.Sello_Sublabel || ''));
+          return String(b.Fecha_Envio || '').localeCompare(String(a.Fecha_Envio || ''));
+        });
+
+        return list;
+      }
+
+      function renderSubmissionsTable() {
+        const tbody = document.getElementById('submissions-tbody');
+        const rows = getFilteredSubmissions();
+        document.getElementById('table-summary-count').textContent = `${rows.length} registros`;
+
+        if (!rows.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9" class="text-center py-10 text-gray-400 font-mono-num text-xs">
+                No hay envíos con los filtros actuales.
+              </td>
+            </tr>
+          `;
+          syncBulkControls();
+          return;
+        }
+
+        tbody.innerHTML = rows.map(item => {
+          const checked = state.selectedIds.has(item.Envio_ID) ? 'checked' : '';
+          const scHref = item.SoundCloud_URL ? escapeHtml(item.SoundCloud_URL) : '';
+          const mailHref = item.Gmail_Thread_ID
+            ? `https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(item.Gmail_Thread_ID)}`
+            : '';
+
+          return `
+            <tr class="${item._archived ? 'opacity-65' : ''}">
+              <td>
+                <input
+                  type="checkbox"
+                  class="row-checkbox rounded border-borderline bg-canvas"
+                  data-envio-id="${escapeHtml(item.Envio_ID)}"
+                  ${checked}
+                />
+              </td>
+              <td>
+                <div class="font-semibold text-white">${escapeHtml(item._track.Titulo || 'Sin título')}</div>
+                <div class="font-mono-num text-[11px] text-gray-400">
+                  ${escapeHtml(item._track.BPM || '—')} BPM · ${escapeHtml(item._track.Tonalidad || '—')} · ${escapeHtml(item._track.Genero || '—')}
                 </div>
-                <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                  ${escapeHtml(task.title)}
-                </h4>
-                ${task.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">📝 ${escapeHtml(task.notes)}</p>` : ''}
-
-                <div class="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button onclick="openEditEventModal('${task.id}', true)" class="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition">
-                    📅 Poner fecha
+              </td>
+              <td>
+                <div class="font-semibold text-gray-100">${escapeHtml(item._label.Sello_Sublabel || 'Sin sello')}</div>
+                <div class="text-xs text-gray-400">${escapeHtml(item._label.Contacto_AR || 'A&R')}</div>
+                <div class="font-mono-num text-[11px] text-gray-500">${escapeHtml(item._label.Email_AR || '')}</div>
+              </td>
+              <td>
+                ${
+                  scHref
+                    ? `<a href="${scHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-elevated hover:bg-orange-500/20 text-orange-400 border border-orange-500/30 transition" title="Abrir enlace privado SoundCloud: ${scHref}" aria-label="Abrir enlace privado SoundCloud">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M11.56 8.87V17h8.76c1.85 0 3.35-1.5 3.35-3.35 0-1.74-1.33-3.17-3.03-3.33-.44-2.55-2.66-4.49-5.34-4.49-1.58 0-3 .68-3.99 1.77-.19.2-.36.42-.51.65-.18.27-.24.42-.24.62zm-2.29.66c-.41 0-.75.34-.75.75v6c0 .41.34.75.75.75s.75-.34.75-.75v-6c0-.41-.34-.75-.75-.75zm-2.75 1.5c-.41 0-.75.34-.75.75v4.5c0 .41.34.75.75.75s.75-.34.75-.75v-4.5c0-.41-.34-.75-.75-.75zm-2.75 1.25c-.41 0-.75.34-.75.75v3.25c0 .41.34.75.75.75s.75-.34.75-.75v-3.25c0-.41-.34-.75-.75-.75zm-2.75 1.25c-.41 0-.75.34-.75.75v2c0 .41.34.75.75.75s.75-.34.75-.75v-2c0-.41-.34-.75-.75-.75z"/>
+                        </svg>
+                      </a>`
+                    : `<span class="font-mono-num text-xs text-gray-500">—</span>`
+                }
+              </td>
+              <td class="font-mono-num text-xs">
+                <div class="text-gray-200">${escapeHtml(item.Fecha_Envio || '—')}</div>
+                ${item.Fecha_Ultimo_FollowUp ? `<div class="text-[11px] text-purple-300">FU: ${escapeHtml(item.Fecha_Ultimo_FollowUp)}</div>` : ''}
+                ${item.Fecha_Release ? `<div class="text-[11px] text-emerald-400 font-semibold">REL: ${escapeHtml(item.Fecha_Release)}</div>` : ''}
+              </td>
+              <td>${daysBadgeHtml(item._days)}</td>
+              <td>${statusBadgeHtml(item.Estado)}</td>
+              <td class="max-w-[280px]">
+                <div class="font-mono-num text-[11px] text-gray-300 truncate" title="${escapeHtml(item.Veredicto_Auto || '')}">
+                  ${escapeHtml(item.Veredicto_Auto || '—')}
+                </div>
+                <div class="text-xs text-gray-400 line-clamp-2" title="${escapeHtml(item.Feedback_AR || '')}">
+                  ${escapeHtml(item.Feedback_AR || '')}
+                </div>
+              </td>
+              <td class="text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  ${
+                    mailHref
+                      ? `<a href="${mailHref}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-elevated hover:bg-[#222b3b] text-amber-300 border border-borderline font-mono-num text-[11px]" title="Abrir hilo en Gmail">Gmail</a>`
+                      : ''
+                  }
+                  <button
+                    type="button"
+                    data-action="followup"
+                    data-envio-id="${escapeHtml(item.Envio_ID)}"
+                    class="px-2 py-1 rounded bg-elevated hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono-num text-[11px]"
+                    title="Registrar Follow-up hoy"
+                  >
+                    +FU
                   </button>
-                  <button onclick="openEditEventModal('${task.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition">
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-envio-id="${escapeHtml(item.Envio_ID)}"
+                    class="px-2.5 py-1 rounded bg-elevated hover:bg-[#222b3b] text-gray-200 border border-borderline font-mono-num text-[11px]"
+                  >
                     Editar
                   </button>
-                  <button onclick="quickDeleteEvent('${task.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 transition">
-                    Borrar
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        syncBulkControls();
+      }
+
+      function renderReleasesTable() {
+        const tbody = document.getElementById('releases-tbody');
+        const countBadge = document.getElementById('releases-summary-count');
+        const { trackMap, labelMap } = getMaps();
+        const searchEl = document.getElementById('releases-search');
+        const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+        let releases = (state.data.submissions || [])
+          .filter(sub => sub.Estado === 'Aceptado' && !isArchived(sub))
+          .map(sub => ({
+            ...sub,
+            _track: trackMap[sub.Track_ID] || {},
+            _label: labelMap[sub.Sello_ID] || {}
+          }));
+
+        if (q) {
+          releases = releases.filter(i => {
+            const text = [
+              i._track.Titulo,
+              i._track.Genero,
+              i._label.Sello_Sublabel,
+              i._label.Contacto_AR,
+              i.Fecha_Release,
+              i.Feedback_AR
+            ].join(' ').toLowerCase();
+            return text.includes(q);
+          });
+        }
+
+        // Ordenar: primero los que tienen Fecha_Release próxima/definida, luego por fecha de envío
+        releases.sort((a, b) => {
+          if (a.Fecha_Release && b.Fecha_Release) {
+            return String(a.Fecha_Release).localeCompare(String(b.Fecha_Release));
+          }
+          if (a.Fecha_Release) return -1;
+          if (b.Fecha_Release) return 1;
+          return String(b.Fecha_Envio || '').localeCompare(String(a.Fecha_Envio || ''));
+        });
+
+        countBadge.textContent = releases.length;
+
+        if (!releases.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="text-center py-10 text-gray-400 font-mono-num text-xs">
+                No hay releases en estado Aceptado. Cuando cambies cualquier demo a "Aceptado", aparecerá aquí automáticamente.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = releases.map(item => {
+          const scHref = item.SoundCloud_URL ? escapeHtml(item.SoundCloud_URL) : '';
+          const mailHref = item.Gmail_Thread_ID
+            ? `https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(item.Gmail_Thread_ID)}`
+            : '';
+
+          return `
+            <tr>
+              <td>
+                <div class="font-semibold text-white">${escapeHtml(item._track.Titulo || 'Sin título')}</div>
+                <div class="font-mono-num text-[11px] text-gray-400">
+                  ${escapeHtml(item._track.BPM || '—')} BPM · ${escapeHtml(item._track.Tonalidad || '—')} · ${escapeHtml(item._track.Genero || '—')}
+                </div>
+              </td>
+              <td>
+                <div class="font-semibold text-gray-100">${escapeHtml(item._label.Sello_Sublabel || 'Sin sello')}</div>
+                <div class="text-xs text-gray-400">${escapeHtml(item._label.Contacto_AR || 'A&R')}</div>
+                <div class="font-mono-num text-[11px] text-gray-500">${escapeHtml(item._label.Email_AR || '')}</div>
+              </td>
+              <td>
+                ${
+                  scHref
+                    ? `<a href="${scHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-elevated hover:bg-orange-500/20 text-orange-400 border border-orange-500/30 transition" title="Abrir enlace privado SoundCloud: ${scHref}" aria-label="Abrir enlace privado SoundCloud">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M11.56 8.87V17h8.76c1.85 0 3.35-1.5 3.35-3.35 0-1.74-1.33-3.17-3.03-3.33-.44-2.55-2.66-4.49-5.34-4.49-1.58 0-3 .68-3.99 1.77-.19.2-.36.42-.51.65-.18.27-.24.42-.24.62zm-2.29.66c-.41 0-.75.34-.75.75v6c0 .41.34.75.75.75s.75-.34.75-.75v-6c0-.41-.34-.75-.75-.75zm-2.75 1.5c-.41 0-.75.34-.75.75v4.5c0 .41.34.75.75.75s.75-.34.75-.75v-4.5c0-.41-.34-.75-.75-.75zm-2.75 1.25c-.41 0-.75.34-.75.75v3.25c0 .41.34.75.75.75s.75-.34.75-.75v-3.25c0-.41-.34-.75-.75-.75zm-2.75 1.25c-.41 0-.75.34-.75.75v2c0 .41.34.75.75.75s.75-.34.75-.75v-2c0-.41-.34-.75-.75-.75z"/>
+                        </svg>
+                      </a>`
+                    : `<span class="font-mono-num text-xs text-gray-500">—</span>`
+                }
+              </td>
+              <td class="font-mono-num text-xs text-gray-300">
+                ${escapeHtml(item.Fecha_Envio || '—')}
+              </td>
+              <td class="font-mono-num text-xs">
+                ${
+                  item.Fecha_Release
+                    ? `<span class="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">${escapeHtml(item.Fecha_Release)}</span>`
+                    : `<span class="text-amber-300/80 text-[11px]">Pendiente fecha</span>`
+                }
+              </td>
+              <td>${statusBadgeHtml('Aceptado')}</td>
+              <td class="max-w-[300px]">
+                <div class="font-mono-num text-[11px] text-emerald-300/90 truncate">
+                  ${escapeHtml(item.Veredicto_Auto || 'Firmado / Aceptado')}
+                </div>
+                <div class="text-xs text-gray-300 line-clamp-2" title="${escapeHtml(item.Feedback_AR || '')}">
+                  ${escapeHtml(item.Feedback_AR || 'Sin notas adicionales.')}
+                </div>
+              </td>
+              <td class="text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  ${
+                    mailHref
+                      ? `<a href="${mailHref}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-elevated hover:bg-[#222b3b] text-amber-300 border border-borderline font-mono-num text-[11px]" title="Abrir hilo en Gmail">Gmail</a>`
+                      : ''
+                  }
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-envio-id="${escapeHtml(item.Envio_ID)}"
+                    class="px-2.5 py-1 rounded bg-elevated hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono-num text-[11px] font-semibold transition"
+                  >
+                    Fecha / Editar
                   </button>
                 </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderWorkingOnItTable() {
+        const tbody = document.getElementById('working-tbody');
+        const countBadge = document.getElementById('working-summary-count');
+        const { trackMap } = getMaps();
+        const q = state.filters.search.trim().toLowerCase();
+
+        let workingList = (state.data.submissions || [])
+          .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
+          .map(sub => ({
+            ...sub,
+            _track: trackMap[sub.Track_ID] || {}
+          }));
+
+        if (state.filters.trackId !== 'ALL') {
+          workingList = workingList.filter(i => i.Track_ID === state.filters.trackId);
+        }
+
+        if (q) {
+          workingList = workingList.filter(i => {
+            const text = [
+              i._track.Titulo,
+              i._track.Tonalidad,
+              i._track.Genero,
+              i._track.Notas_Produccion,
+              i.Feedback_AR
+            ].join(' ').toLowerCase();
+            return text.includes(q);
+          });
+        }
+
+        countBadge.textContent = workingList.length;
+
+        if (!workingList.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="text-center py-6 text-gray-500 font-mono-num text-xs">
+                No hay demos en Working on it. Usa "+ Nuevo Envío" sin sello ni enlace para añadir una idea o WIP.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = workingList.map(item => `
+          <tr>
+            <td>
+              <div class="font-semibold text-white">${escapeHtml(item._track.Titulo || 'Sin título')}</div>
+            </td>
+            <td class="font-mono-num text-xs text-gray-300">
+              ${escapeHtml(item._track.BPM || '—')} BPM · ${escapeHtml(item._track.Tonalidad || '—')} · ${escapeHtml(item._track.Genero || '—')}
+            </td>
+            <td>${statusBadgeHtml('Working on it')}</td>
+            <td class="max-w-[380px] text-xs text-gray-300">
+              ${escapeHtml(item.Feedback_AR || item._track.Notas_Produccion || 'Sin notas todavía.')}
+            </td>
+            <td class="text-right whitespace-nowrap">
+              <button
+                type="button"
+                data-action="edit"
+                data-envio-id="${escapeHtml(item.Envio_ID)}"
+                class="px-2.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono-num text-[11px] font-semibold transition"
+              >
+                Asignar Sello / Editar
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function syncBulkControls() {
+        const count = state.selectedIds.size;
+        const label = document.getElementById('bulk-selected-label');
+        const btn = document.getElementById('btn-bulk-archive');
+        if (count > 0) {
+          label.textContent = `${count} seleccionados`;
+          label.classList.remove('hidden');
+          btn.disabled = false;
+        } else {
+          label.classList.add('hidden');
+          btn.disabled = true;
+        }
+      }
+
+      function renderTracksView() {
+        const grid = document.getElementById('tracks-grid');
+        const { labelMap } = getMaps();
+        const tracks = state.data.tracks || [];
+
+        if (!tracks.length) {
+          grid.innerHTML = `<div class="col-span-full bg-surface border border-borderline rounded-xl p-8 text-center text-xs font-mono-num text-gray-400">No hay tracks registrados.</div>`;
+          return;
+        }
+
+        grid.innerHTML = tracks.map(track => {
+          const subs = (state.data.submissions || []).filter(s => s.Track_ID === track.Track_ID);
+          const historyHtml = subs.length
+            ? subs.map(s => {
+                const lbl = labelMap[s.Sello_ID] || {};
+                return `
+                  <div class="flex items-center justify-between gap-2 py-1.5 border-t border-borderline/50 text-xs">
+                    <div class="truncate">
+                      <span class="font-semibold text-gray-200">${escapeHtml(lbl.Sello_Sublabel || 'Sin sello (WIP)')}</span>
+                      ${s.SoundCloud_URL ? `<a href="${escapeHtml(s.SoundCloud_URL)}" target="_blank" rel="noopener noreferrer" class="ml-1.5 font-mono-num text-[11px] text-sky-400 hover:underline">[SC]</a>` : ''}
+                    </div>
+                    ${statusBadgeHtml(s.Estado)}
+                  </div>
+                `;
+              }).join('')
+            : `<div class="text-xs font-mono-num text-gray-500 pt-2 border-t border-borderline/50">Sin envíos registrados</div>`;
+
+          return `
+            <div class="bg-surface border border-borderline rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <span class="font-mono-num text-[11px] text-gray-400">${escapeHtml(track.Track_ID)}</span>
+                    <h3 class="text-base font-bold text-white">${escapeHtml(track.Titulo)}</h3>
+                  </div>
+                  <span class="font-mono-num text-xs px-2 py-0.5 rounded bg-elevated border border-borderline text-sky-300">
+                    ${escapeHtml(track.BPM || '—')} BPM · ${escapeHtml(track.Tonalidad || '—')}
+                  </span>
+                </div>
+                <div class="text-xs font-mono-num text-amber-300/90">${escapeHtml(track.Genero || '—')}</div>
+                <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(track.Notas_Produccion || 'Sin notas.')}</p>
+              </div>
+              <div class="space-y-1">
+                <div class="text-[11px] font-mono-num uppercase text-gray-400">Historial (${subs.length})</div>
+                ${historyHtml}
               </div>
             </div>
           `;
-        });
-        html += `</div>`;
+        }).join('');
       }
 
-      container.innerHTML = html;
+      function renderLabelsView() {
+        const tbody = document.getElementById('labels-tbody');
+        const labels = state.data.labels || [];
 
-      if (state.pendingSearch) {
-        const input = document.getElementById('pending-search-input');
-        if (input) {
-          input.focus();
-          const len = input.value.length;
-          input.setSelectionRange(len, len);
+        if (!labels.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-xs font-mono-num text-gray-400">No hay sellos registrados.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = labels.map(lbl => {
+          const count = (state.data.submissions || []).filter(s => s.Sello_ID === lbl.Sello_ID).length;
+          return `
+            <tr>
+              <td class="font-mono-num text-xs text-gray-400">${escapeHtml(lbl.Sello_ID)}</td>
+              <td class="font-semibold text-white">${escapeHtml(lbl.Sello_Sublabel)}</td>
+              <td class="text-gray-200">${escapeHtml(lbl.Contacto_AR || '—')}</td>
+              <td class="font-mono-num text-xs text-sky-300">${escapeHtml(lbl.Email_AR || '—')}</td>
+              <td class="text-xs text-gray-300">${escapeHtml(lbl.Generos_Objetivo || '—')}</td>
+              <td class="text-xs font-mono-num text-emerald-300">${escapeHtml(lbl.Soporte_Previo || '—')}</td>
+              <td class="font-mono-num text-xs font-bold text-gray-200">${count}</td>
+              <td class="text-right">
+                <button
+                  type="button"
+                  data-filter-label-history="${escapeHtml(lbl.Sello_ID)}"
+                  class="px-2.5 py-1 rounded bg-elevated hover:bg-[#222b3b] text-xs font-mono-num text-sky-300 border border-borderline transition"
+                >
+                  Ver historial
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function populatePitchSelectors() {
+        const trackSel = document.getElementById('pitch-track-select');
+        const labelSel = document.getElementById('pitch-label-select');
+        const prevTrack = trackSel.value;
+        const prevLabel = labelSel.value;
+
+        trackSel.innerHTML = (state.data.tracks || []).map(t =>
+          `<option value="${escapeHtml(t.Track_ID)}">${escapeHtml(t.Titulo)} (${escapeHtml(t.BPM || '—')} BPM · ${escapeHtml(t.Tonalidad || '—')})</option>`
+        ).join('');
+
+        labelSel.innerHTML = (state.data.labels || []).map(l =>
+          `<option value="${escapeHtml(l.Sello_ID)}">${escapeHtml(l.Sello_Sublabel)} — ${escapeHtml(l.Contacto_AR || 'A&R')}</option>`
+        ).join('');
+
+        if (prevTrack && state.data.tracks.some(t => t.Track_ID === prevTrack)) trackSel.value = prevTrack;
+        if (prevLabel && state.data.labels.some(l => l.Sello_ID === prevLabel)) labelSel.value = prevLabel;
+
+        refreshPitchTemplate();
+      }
+
+      function refreshPitchTemplate() {
+        const trackId = document.getElementById('pitch-track-select').value;
+        const labelId = document.getElementById('pitch-label-select').value;
+        const scUrl = document.getElementById('pitch-sc-url').value.trim() || 'https://on.soundcloud.com/enlace-privado';
+        const extraNote = document.getElementById('pitch-extra-note').value.trim();
+
+        const track = (state.data.tracks || []).find(t => t.Track_ID === trackId) || {};
+        const label = (state.data.labels || []).find(l => l.Sello_ID === labelId) || {};
+
+        const warnEl = document.getElementById('pitch-history-warning');
+        const existing = (state.data.submissions || []).find(s => s.Track_ID === trackId && s.Sello_ID === labelId);
+        if (existing) {
+          warnEl.textContent = `Aviso: Ya existe un envío de "${track.Titulo || ''}" a ${label.Sello_Sublabel || ''} (${existing.Estado}).`;
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.classList.add('hidden');
+        }
+
+        const firstName = (label.Contacto_AR || '').trim().split(/\s+/)[0] || 'Team';
+        const supportLine = label.Soporte_Previo
+          ? `\nThanks again for the previous support (${label.Soporte_Previo}) — really excited to share this next demo.\n`
+          : '\n';
+        const noteLine = extraNote ? `\nNote: ${extraNote}\n` : '';
+
+        document.getElementById('pitch-to').value = label.Email_AR || '';
+        document.getElementById('pitch-subject').value = `DEMO: Pinkus - ${track.Titulo || 'Untitled'} [${label.Sello_Sublabel || 'Label'}]`;
+        document.getElementById('pitch-body').value = [
+          `Hi ${firstName},`,
+          supportLine.trimEnd(),
+          `Here is my unreleased demo "${track.Titulo || 'Untitled'}" for ${label.Sello_Sublabel || 'your label'}.`,
+          ``,
+          `• Artist / Track: Pinkus - ${track.Titulo || 'Untitled'}`,
+          `• Genre: ${track.Genero || 'Trance / Progressive'}`,
+          `• BPM / Key: ${track.BPM || '—'} BPM | ${track.Tonalidad || '—'}`,
+          `• Private SoundCloud Link: ${scUrl}`,
+          noteLine.trimEnd(),
+          `Let me know if it fits your upcoming schedule.`,
+          ``,
+          `Best regards,`,
+          `Unai (Pinkus)`
+        ].join('\n').replace(/\n{3,}/g, '\n\n');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* VISTAS Y MODALES                                                    */
+      /* ------------------------------------------------------------------- */
+      function switchView(viewName) {
+        state.activeView = viewName;
+        ['submissions', 'releases', 'tracks', 'labels', 'pitch'].forEach(v => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.getAttribute('data-view') === viewName;
+          btn.className = active
+            ? 'nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-elevated text-white border border-borderline'
+            : 'nav-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition flex items-center gap-1.5';
+        });
+        if (viewName === 'pitch') populatePitchSelectors();
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      function openNewSubmissionModal() {
+        document.getElementById('modal-track-select').innerHTML = (state.data.tracks || []).map(t =>
+          `<option value="${escapeHtml(t.Track_ID)}">${escapeHtml(t.Titulo)} (${escapeHtml(t.BPM || '—')} BPM · ${escapeHtml(t.Tonalidad || '—')})</option>`
+        ).join('');
+
+        document.getElementById('modal-label-select').innerHTML =
+          `<option value="">— Sin sello todavía (guardar como Working on it) —</option>` +
+          (state.data.labels || []).map(l =>
+            `<option value="${escapeHtml(l.Sello_ID)}">${escapeHtml(l.Sello_Sublabel)} (${escapeHtml(l.Email_AR || '')})</option>`
+          ).join('');
+
+        openModal('modal-new-submission');
+      }
+
+      function openEditSubmissionModal(envioId) {
+        const sub = (state.data.submissions || []).find(s => s.Envio_ID === envioId);
+        if (!sub) return;
+        const { trackMap, labelMap } = getMaps();
+        const track = trackMap[sub.Track_ID] || {};
+        const label = labelMap[sub.Sello_ID] || {};
+
+        document.getElementById('edit-sub-title').textContent = `${track.Titulo || sub.Track_ID} → ${label.Sello_Sublabel || 'Sin sello asignado'}`;
+        document.getElementById('edit-sub-meta').textContent = label.Email_AR || 'Working on it';
+
+        const form = document.getElementById('edit-submission-form');
+        form.elements.selloId.innerHTML =
+          `<option value="">— Sin sello asignado (Working on it) —</option>` +
+          (state.data.labels || []).map(l =>
+            `<option value="${escapeHtml(l.Sello_ID)}">${escapeHtml(l.Sello_Sublabel)} (${escapeHtml(l.Email_AR || '')})</option>`
+          ).join('');
+
+        form.elements.envioId.value = sub.Envio_ID;
+        form.elements.selloId.value = sub.Sello_ID || '';
+        form.elements.estado.value = sub.Estado || 'Enviado';
+        form.elements.soundCloudUrl.value = sub.SoundCloud_URL || '';
+        form.elements.fechaRelease.value = sub.Fecha_Release || '';
+        form.elements.veredictoAuto.value = sub.Veredicto_Auto || '';
+        form.elements.feedbackAR.value = sub.Feedback_AR || '';
+        form.elements.archivar.checked = isArchived(sub);
+
+        openModal('modal-edit-submission');
+      }
+
+      function openSettingsModal() {
+        const form = document.getElementById('settings-form');
+        form.elements.apiUrl.value = state.config.apiUrl;
+        form.elements.apiToken.value = state.config.apiToken;
+        form.elements.demoMode.checked = Boolean(state.config.demoMode);
+        openModal('modal-settings');
+      }
+
+      async function refreshData(showFeedback = false) {
+        if (state.isLoading) return;
+        state.isLoading = true;
+        const icon = document.getElementById('icon-reload');
+        icon.classList.add('spin-slow');
+
+        try {
+          const data = await apiGetState();
+          state.data = {
+            tracks: Array.isArray(data.tracks) ? data.tracks : [],
+            labels: Array.isArray(data.labels) ? data.labels : [],
+            submissions: Array.isArray(data.submissions) ? data.submissions : []
+          };
+          renderAll();
+          if (showFeedback) showToast('Datos sincronizados', 'success');
+        } catch (err) {
+          showToast(`Error: ${err.message}`, 'error');
+        } finally {
+          state.isLoading = false;
+          icon.classList.remove('spin-slow');
         }
       }
-    }
 
-    function onPendingSearchInput(val) {
-      state.pendingSearch = val;
-      renderPendingView(document.getElementById('main-content'));
-    }
+      /* ------------------------------------------------------------------- */
+      /* EVENTOS                                                             */
+      /* ------------------------------------------------------------------- */
+      function bindEvents() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+        });
 
-    function renderDetailedEventCard(ev) {
-      const p = PEOPLE[ev.person] || PEOPLE.Familia;
-      const timeText = ev.allDay
-        ? 'Todo el día'
-        : `${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}`;
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+        });
 
-      return `
-        <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs flex items-start gap-3">
-          <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0"></div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${p.softBg} ${p.text}">
-                ${p.name}
-              </span>
-              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                ${timeText}
-              </span>
-            </div>
-            <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
-              ${escapeHtml(ev.title)}
-            </h4>
-            ${ev.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">📍 ${escapeHtml(ev.notes)}</p>` : ''}
-            
-            <div class="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button onclick="openEditEventModal('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition">
-                Editar
-              </button>
-              <button onclick="quickDeleteEvent('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 transition">
-                Borrar
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
+        ['modal-new-submission', 'modal-edit-submission', 'modal-settings'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('click', e => {
+            if (e.target === el) closeModal(id);
+          });
+        });
 
-    /**
-     * 8. INTERACCIONES Y MODALES
-     */
-    function setPersonFilter(personKey) {
-      state.filterPerson = personKey;
-      render();
-    }
+        document.getElementById('btn-open-new-submission').addEventListener('click', openNewSubmissionModal);
+        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-banner-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-reload-data').addEventListener('click', () => refreshData(true));
 
-    function selectMonthDate(iso) {
-      state.selectedDate = parseISODate(iso);
-      render();
-    }
+        document.getElementById('btn-toggle-demo-inline').addEventListener('click', async () => {
+          saveConfig({ ...state.config, demoMode: !state.config.demoMode });
+          await refreshData(true);
+        });
 
-    function openDayDetail(iso) {
-      state.selectedDate = parseISODate(iso);
-      state.view = 'day';
-      render();
-    }
-
-    function navigateDate(direction) {
-      if (state.view === 'pending') return;
-      const d = state.selectedDate;
-      if (state.view === 'week') {
-        state.selectedDate = addDays(d, direction * 7);
-      } else if (state.view === 'month') {
-        state.selectedDate = new Date(d.getFullYear(), d.getMonth() + direction, 1);
-      } else {
-        state.selectedDate = addDays(d, direction);
-      }
-      render();
-    }
-
-    function renderModalPersonPills(selectedPerson) {
-      document.getElementById('event-person').value = selectedPerson;
-      const container = document.getElementById('modal-person-pills');
-      container.innerHTML = Object.values(PEOPLE).map(p => {
-        const isSelected = p.name === selectedPerson;
-        const classes = isSelected
-          ? `${p.bg} text-white border-transparent shadow-sm scale-[1.01]`
-          : `bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-200 dark:hover:bg-slate-700`;
-
-        return `
-          <button type="button" onclick="renderModalPersonPills('${p.name}')" class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border text-sm font-bold transition active:scale-95 ${classes}">
-            <span class="w-2.5 h-2.5 rounded-full ${isSelected ? 'bg-white' : p.dot}"></span>
-            <span>${p.name}</span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function toggleUnscheduledFields(isUnscheduled) {
-      const scheduleFields = document.getElementById('schedule-fields');
-      const dateInput = document.getElementById('event-date');
-      scheduleFields.classList.toggle('hidden', isUnscheduled);
-      dateInput.required = !isUnscheduled;
-      document.getElementById('btn-save-event').textContent = isUnscheduled
-        ? 'Guardar tarea pendiente'
-        : 'Guardar evento';
-    }
-
-    function openNewEventModal(prefillDateIso = null, forceUnscheduled = null) {
-      const isUnscheduled = forceUnscheduled !== null
-        ? forceUnscheduled
-        : (state.view === 'pending' && !prefillDateIso);
-
-      document.getElementById('modal-title').textContent = isUnscheduled ? 'Nueva tarea pendiente' : 'Nuevo evento';
-      document.getElementById('event-id').value = '';
-      document.getElementById('event-title').value = '';
-      document.getElementById('event-date').value = prefillDateIso || toISODate(state.selectedDate);
-      document.getElementById('event-allday').checked = false;
-      document.getElementById('time-fields').classList.remove('hidden');
-
-      document.getElementById('event-unscheduled').checked = isUnscheduled;
-      toggleUnscheduledFields(isUnscheduled);
-
-      const now = new Date();
-      const nextHour = String((now.getHours() + 1) % 24).padStart(2, '0');
-      const endHour = String((now.getHours() + 2) % 24).padStart(2, '0');
-      document.getElementById('event-start').value = `${nextHour}:00`;
-      document.getElementById('event-end').value = `${endHour}:00`;
-      document.getElementById('event-notes').value = '';
-
-      const defaultPerson = state.filterPerson !== 'ALL' ? state.filterPerson : 'Unai';
-      renderModalPersonPills(defaultPerson);
-
-      document.getElementById('btn-delete-event').classList.add('hidden');
-      document.getElementById('event-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('event-title').focus(), 100);
-    }
-
-    function openEditEventModal(eventId, focusDateSchedule = false) {
-      const ev = state.events.find(e => e.id === eventId);
-      if (!ev) return;
-
-      const isCurrentlyUnscheduled = !ev.date || ev.date.trim() === '';
-      const shouldBeUnscheduled = focusDateSchedule ? false : isCurrentlyUnscheduled;
-
-      document.getElementById('modal-title').textContent = focusDateSchedule
-        ? 'Asignar fecha al calendario'
-        : (shouldBeUnscheduled ? 'Editar tarea pendiente' : 'Editar evento');
-
-      document.getElementById('event-id').value = ev.id;
-      document.getElementById('event-title').value = ev.title;
-      document.getElementById('event-date').value = ev.date || toISODate(state.selectedDate);
-      document.getElementById('event-allday').checked = Boolean(ev.allDay);
-      document.getElementById('time-fields').classList.toggle('hidden', Boolean(ev.allDay));
-      document.getElementById('event-start').value = ev.startTime || '09:00';
-      document.getElementById('event-end').value = ev.endTime || '';
-      document.getElementById('event-notes').value = ev.notes || '';
-
-      document.getElementById('event-unscheduled').checked = shouldBeUnscheduled;
-      toggleUnscheduledFields(shouldBeUnscheduled);
-
-      renderModalPersonPills(ev.person);
-
-      document.getElementById('btn-delete-event').classList.remove('hidden');
-      document.getElementById('event-modal').classList.remove('hidden');
-    }
-
-    function closeEventModal() {
-      document.getElementById('event-modal').classList.add('hidden');
-    }
-
-    function quickDeleteEvent(eventId) {
-      deleteEventFromBackend(eventId);
-    }
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-msg').textContent = msg;
-      toast.classList.remove('opacity-0');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2500);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    /**
-     * 9. ARRANQUE DE LA APLICACIÓN
-     */
-    window.addEventListener('DOMContentLoaded', () => {
-      const manifest = {
-        name: 'Agenda Familiar',
-        short_name: 'Agenda',
-        start_url: '.',
-        display: 'standalone',
-        background_color: '#0f172a',
-        theme_color: '#2563eb',
-        icons: [
-          {
-            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232563eb'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E📅%3C/text%3E%3C/svg%3E",
-            sizes: '192x192',
-            type: 'image/svg+xml',
+        document.getElementById('btn-sync-gmail').addEventListener('click', async () => {
+          const icon = document.getElementById('icon-sync-gmail');
+          icon.classList.add('spin-slow');
+          try {
+            const res = await apiPostAction('syncGmail');
+            if (res.data) state.data = res.data;
+            renderAll();
+            const updated = res.result && res.result.updated !== undefined ? res.result.updated : 0;
+            showToast(`Sync Gmail listo (${updated} actualizados)`, 'success');
+          } catch (err) {
+            showToast(`Error Sync Gmail: ${err.message}`, 'error');
+          } finally {
+            icon.classList.remove('spin-slow');
           }
-        ]
-      };
-      document.getElementById('pwa-manifest').setAttribute(
-        'href',
-        'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest))
-      );
-
-      document.getElementById('btn-prev').addEventListener('click', () => navigateDate(-1));
-      document.getElementById('btn-next').addEventListener('click', () => navigateDate(1));
-      document.getElementById('btn-today').addEventListener('click', () => {
-        state.selectedDate = new Date();
-        if (state.view === 'pending') state.view = 'week';
-        render();
-      });
-
-      document.getElementById('btn-pending-view').addEventListener('click', () => {
-        state.view = state.view === 'pending' ? 'week' : 'pending';
-        render();
-      });
-
-      document.querySelectorAll('.view-tab').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.view = btn.dataset.view;
-          render();
         });
-      });
 
-      document.getElementById('fab-add').addEventListener('click', () => openNewEventModal());
+        document.querySelectorAll('.kpi-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const k = card.getAttribute('data-kpi-filter');
+            if (k === 'Aceptado') {
+              switchView('releases');
+              return;
+            }
+            state.kpiFilter = state.kpiFilter === k ? null : k;
+            renderKPIs();
+            renderSubmissionsTable();
+          });
+        });
 
-      document.getElementById('event-unscheduled').addEventListener('change', (e) => {
-        toggleUnscheduledFields(e.target.checked);
-      });
+        document.getElementById('releases-search').addEventListener('input', renderReleasesTable);
 
-      document.getElementById('event-allday').addEventListener('change', (e) => {
-        document.getElementById('time-fields').classList.toggle('hidden', e.target.checked);
-      });
+        document.getElementById('releases-tbody').addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action="edit"]');
+          if (!btn) return;
+          openEditSubmissionModal(btn.getAttribute('data-envio-id'));
+        });
 
-      document.getElementById('event-start').addEventListener('change', (e) => {
-        const val = e.target.value;
-        if (!val) return;
-        const [h, m] = val.split(':').map(Number);
-        const endH = String((h + 1) % 24).padStart(2, '0');
-        document.getElementById('event-end').value = `${endH}:${String(m).padStart(2, '0')}`;
-      });
+        document.getElementById('filter-search').addEventListener('input', e => {
+          state.filters.search = e.target.value;
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
 
-      document.getElementById('event-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const existingId = document.getElementById('event-id').value;
-        const isEdit = Boolean(existingId);
-        const isUnscheduled = document.getElementById('event-unscheduled').checked;
-        const allDay = !isUnscheduled && document.getElementById('event-allday').checked;
+        document.getElementById('filter-status').addEventListener('change', e => {
+          state.filters.status = e.target.value;
+          renderSubmissionsTable();
+        });
 
-        const eventObj = {
-          id: isEdit ? existingId : 'ev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          title: document.getElementById('event-title').value.trim(),
-          person: document.getElementById('event-person').value,
-          date: isUnscheduled ? '' : document.getElementById('event-date').value,
-          allDay: allDay,
-          startTime: (isUnscheduled || allDay) ? '' : document.getElementById('event-start').value,
-          endTime: (isUnscheduled || allDay) ? '' : document.getElementById('event-end').value,
-          notes: document.getElementById('event-notes').value.trim(),
-        };
+        document.getElementById('filter-track').addEventListener('change', e => {
+          state.filters.trackId = e.target.value;
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
 
-        closeEventModal();
-        saveEventToBackend(eventObj, isEdit);
-      });
+        document.getElementById('filter-label').addEventListener('change', e => {
+          state.filters.labelId = e.target.value;
+          renderSubmissionsTable();
+        });
 
-      document.getElementById('btn-delete-event').addEventListener('click', () => {
-        const id = document.getElementById('event-id').value;
-        if (id) {
-          closeEventModal();
-          deleteEventFromBackend(id);
-        }
-      });
+        document.getElementById('filter-sort').addEventListener('change', e => {
+          state.filters.sort = e.target.value;
+          renderSubmissionsTable();
+        });
 
-      document.getElementById('btn-close-modal').addEventListener('click', closeEventModal);
-      document.getElementById('modal-backdrop').addEventListener('click', closeEventModal);
+        document.getElementById('filter-show-archived').addEventListener('change', e => {
+          state.filters.showArchived = e.target.checked;
+          renderSubmissionsTable();
+        });
 
-      document.getElementById('btn-sync').addEventListener('click', () => {
-        loadEvents();
-        showToast('Actualizando agenda...');
-      });
+        document.getElementById('btn-reset-filters').addEventListener('click', () => {
+          state.kpiFilter = null;
+          state.filters = {
+            search: '',
+            status: 'ALL',
+            trackId: 'ALL',
+            labelId: 'ALL',
+            sort: 'DATE_DESC',
+            showArchived: false
+          };
+          document.getElementById('filter-search').value = '';
+          document.getElementById('filter-status').value = 'ALL';
+          document.getElementById('filter-track').value = 'ALL';
+          document.getElementById('filter-label').value = 'ALL';
+          document.getElementById('filter-sort').value = 'DATE_DESC';
+          document.getElementById('filter-show-archived').checked = false;
+          renderKPIs();
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
 
-      // Gestos táctiles (swipe izquierda/derecha) para navegar entre semanas, meses o días
-      let touchStartX = 0;
-      let touchStartY = 0;
-      const mainEl = document.getElementById('main-content');
+        document.getElementById('select-all-submissions').addEventListener('change', e => {
+          document.querySelectorAll('.row-checkbox').forEach(cb => {
+            const id = cb.getAttribute('data-envio-id');
+            cb.checked = e.target.checked;
+            if (e.target.checked) state.selectedIds.add(id);
+            else state.selectedIds.delete(id);
+          });
+          syncBulkControls();
+        });
 
-      mainEl.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) return;
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-      }, { passive: true });
+        document.getElementById('submissions-tbody').addEventListener('change', e => {
+          if (e.target.classList.contains('row-checkbox')) {
+            const id = e.target.getAttribute('data-envio-id');
+            if (e.target.checked) state.selectedIds.add(id);
+            else state.selectedIds.delete(id);
+            syncBulkControls();
+          }
+        });
 
-      mainEl.addEventListener('touchend', (e) => {
-        if (e.changedTouches.length !== 1) return;
-        const deltaX = e.changedTouches[0].clientX - touchStartX;
-        const deltaY = e.changedTouches[0].clientY - touchStartY;
+        document.getElementById('submissions-tbody').addEventListener('click', async e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const envioId = btn.getAttribute('data-envio-id');
 
-        if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-          if (deltaX < 0) {
-            navigateDate(1);
+          if (action === 'edit') {
+            openEditSubmissionModal(envioId);
+          } else if (action === 'followup') {
+            const res = await apiPostAction('logFollowUp', { envioId, createDraft: true });
+            if (res.data) state.data = res.data;
+            renderAll();
+            showToast('Follow-up registrado', 'success');
+          }
+        });
+
+        document.getElementById('btn-bulk-archive').addEventListener('click', async () => {
+          const ids = Array.from(state.selectedIds);
+          if (!ids.length) return;
+          const res = await apiPostAction('bulkArchive', { envioIds: ids });
+          if (res.data) state.data = res.data;
+          state.selectedIds.clear();
+          document.getElementById('select-all-submissions').checked = false;
+          renderAll();
+          showToast(`${ids.length} envíos archivados`, 'success');
+        });
+
+        document.getElementById('working-tbody').addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action="edit"]');
+          if (!btn) return;
+          openEditSubmissionModal(btn.getAttribute('data-envio-id'));
+        });
+
+        document.getElementById('toggle-new-track').addEventListener('change', e => {
+          document.getElementById('existing-track-box').classList.toggle('hidden', e.target.checked);
+          document.getElementById('new-track-box').classList.toggle('hidden', !e.target.checked);
+        });
+
+        document.getElementById('toggle-new-label').addEventListener('change', e => {
+          document.getElementById('existing-label-box').classList.toggle('hidden', e.target.checked);
+          document.getElementById('new-label-box').classList.toggle('hidden', !e.target.checked);
+        });
+
+        document.getElementById('new-submission-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const form = e.target;
+          const isNewTrack = document.getElementById('toggle-new-track').checked;
+          const isNewLabel = document.getElementById('toggle-new-label').checked;
+          const createDraftChecked = form.elements.createDraft.checked;
+
+          const payload = {
+            soundCloudUrl: form.elements.soundCloudUrl.value.trim(),
+            feedbackAR: form.elements.feedbackAR.value.trim(),
+            createDraft: createDraftChecked
+          };
+
+          if (isNewTrack) {
+            payload.titulo = form.elements.newTrackTitulo.value.trim();
+            payload.bpm = form.elements.newTrackBpm.value.trim();
+            payload.tonalidad = form.elements.newTrackKey.value.trim();
+            payload.genero = form.elements.newTrackGenre.value.trim();
+            payload.notasProduccion = form.elements.newTrackNotes.value.trim();
+            if (!payload.titulo) {
+              showToast('Indica el título del nuevo track', 'warning');
+              return;
+            }
           } else {
-            navigateDate(-1);
+            payload.trackId = form.elements.trackId.value;
           }
-        }
-      }, { passive: true });
 
-      loadEvents();
-    });
+          if (isNewLabel) {
+            payload.selloSublabel = form.elements.newLabelName.value.trim();
+            payload.contactoAR = form.elements.newLabelContact.value.trim();
+            payload.emailAR = form.elements.newLabelEmail.value.trim();
+            payload.soportePrevio = form.elements.newLabelSupport.value.trim();
+            if (payload.selloSublabel && !payload.emailAR) {
+              showToast('Indica el email del sello/A&R o déjalo vacío para Working on it', 'warning');
+              return;
+            }
+          } else {
+            payload.selloId = form.elements.selloId.value;
+          }
+
+          const isWorkingEntry = !payload.selloId && !payload.selloSublabel && !payload.soundCloudUrl;
+          if (isWorkingEntry) {
+            payload.createDraft = false;
+          }
+
+          const res = await apiPostAction('createSubmission', payload);
+          if (res.data) state.data = res.data;
+          form.reset();
+          form.elements.createDraft.checked = true;
+          document.getElementById('toggle-new-track').checked = false;
+          document.getElementById('toggle-new-label').checked = false;
+          document.getElementById('existing-track-box').classList.remove('hidden');
+          document.getElementById('new-track-box').classList.add('hidden');
+          document.getElementById('existing-label-box').classList.remove('hidden');
+          document.getElementById('new-label-box').classList.add('hidden');
+
+          closeModal('modal-new-submission');
+          renderAll();
+
+          if (isWorkingEntry || (res.result && res.result.workingOnIt)) {
+            showToast('Demo añadida a "Working on it"', 'success');
+          } else if (!createDraftChecked && res.result && res.result.externalThread && res.result.externalThread.linked) {
+            showToast(`Hilo Gmail enlazado (${res.result.externalThread.estado})`, 'success');
+          } else if (!createDraftChecked) {
+            showToast('Envío registrado; sin borrador automático (buscando hilo Gmail)', 'info');
+          } else {
+            showToast('Envío registrado y borrador creado en Gmail', 'success');
+          }
+        });
+
+        document.getElementById('edit-submission-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const form = e.target;
+          const payload = {
+            envioId: form.elements.envioId.value,
+            selloId: form.elements.selloId.value,
+            estado: form.elements.estado.value,
+            soundCloudUrl: form.elements.soundCloudUrl.value.trim(),
+            fechaRelease: form.elements.fechaRelease.value.trim(),
+            veredictoAuto: form.elements.veredictoAuto.value.trim(),
+            feedbackAR: form.elements.feedbackAR.value.trim(),
+            archivar: form.elements.archivar.checked
+          };
+          const res = await apiPostAction('updateSubmission', payload);
+          if (res.data) state.data = res.data;
+          closeModal('modal-edit-submission');
+          renderAll();
+          showToast('Cambios guardados', 'success');
+        });
+
+        document.getElementById('btn-focus-new-track').addEventListener('click', () => {
+          document.getElementById('track-input-titulo').focus();
+        });
+
+        document.getElementById('quick-track-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const form = e.target;
+          const payload = {
+            titulo: form.elements.titulo.value.trim(),
+            bpm: form.elements.bpm.value.trim(),
+            tonalidad: form.elements.tonalidad.value.trim(),
+            genero: form.elements.genero.value.trim(),
+            notasProduccion: form.elements.notasProduccion.value.trim()
+          };
+          const res = await apiPostAction('upsertTrack', payload);
+          if (res.data) state.data = res.data;
+          form.reset();
+          renderAll();
+          showToast(`Track "${payload.titulo}" guardado`, 'success');
+        });
+
+        document.getElementById('btn-focus-new-label').addEventListener('click', () => {
+          document.getElementById('label-input-name').focus();
+        });
+
+        document.getElementById('quick-label-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const form = e.target;
+          const payload = {
+            selloSublabel: form.elements.selloSublabel.value.trim(),
+            contactoAR: form.elements.contactoAR.value.trim(),
+            emailAR: form.elements.emailAR.value.trim(),
+            generosObjetivo: form.elements.generosObjetivo.value.trim(),
+            soportePrevio: form.elements.soportePrevio.value.trim()
+          };
+          const res = await apiPostAction('upsertLabel', payload);
+          if (res.data) state.data = res.data;
+          form.reset();
+          renderAll();
+          showToast(`Sello "${payload.selloSublabel}" guardado`, 'success');
+        });
+
+        document.getElementById('labels-tbody').addEventListener('click', e => {
+          const btn = e.target.closest('button[data-filter-label-history]');
+          if (!btn) return;
+          const selloId = btn.getAttribute('data-filter-label-history');
+          state.filters.labelId = selloId;
+          state.filters.showArchived = true;
+          document.getElementById('filter-label').value = selloId;
+          document.getElementById('filter-show-archived').checked = true;
+          switchView('submissions');
+          renderSubmissionsTable();
+        });
+
+        ['pitch-track-select', 'pitch-label-select', 'pitch-sc-url', 'pitch-extra-note'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('input', refreshPitchTemplate);
+          el.addEventListener('change', refreshPitchTemplate);
+        });
+
+        document.getElementById('btn-pitch-regenerate').addEventListener('click', refreshPitchTemplate);
+
+        document.getElementById('btn-pitch-copy').addEventListener('click', () => {
+          const to = document.getElementById('pitch-to').value.trim();
+          const subject = document.getElementById('pitch-subject').value.trim();
+          const body = document.getElementById('pitch-body').value;
+          const fullText = `To: ${to}\nSubject: ${subject}\n\n${body}`;
+
+          const ta = document.createElement('textarea');
+          ta.value = fullText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('Email copiado al portapapeles', 'success');
+          } catch (err) {
+            showToast('No se pudo copiar automáticamente', 'warning');
+          } finally {
+            ta.remove();
+          }
+        });
+
+        document.getElementById('btn-pitch-save-draft').addEventListener('click', async () => {
+          const trackId = document.getElementById('pitch-track-select').value;
+          const selloId = document.getElementById('pitch-label-select').value;
+          const soundCloudUrl = document.getElementById('pitch-sc-url').value.trim();
+          const customPitch = document.getElementById('pitch-body').value;
+
+          if (!trackId || !selloId) {
+            showToast('Selecciona Track y Sello', 'warning');
+            return;
+          }
+
+          const res = await apiPostAction('createSubmission', {
+            trackId,
+            selloId,
+            soundCloudUrl,
+            customPitch,
+            createDraft: true,
+            feedbackAR: 'Borrador creado desde Generador Pitch.'
+          });
+
+          if (res.data) state.data = res.data;
+          renderAll();
+          switchView('submissions');
+          showToast('Envío guardado y borrador creado en Gmail', 'success');
+        });
+
+        document.getElementById('settings-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const form = e.target;
+          saveConfig({
+            apiUrl: form.elements.apiUrl.value.trim(),
+            apiToken: form.elements.apiToken.value.trim(),
+            demoMode: form.elements.demoMode.checked
+          });
+          closeModal('modal-settings');
+          await refreshData(true);
+        });
+
+        document.getElementById('btn-reset-demo-data').addEventListener('click', () => {
+          const fresh = createInitialDemoData();
+          saveDemoDb(fresh);
+          state.data = fresh;
+          renderAll();
+          showToast('Datos demo restaurados', 'info');
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindEvents();
+        refreshData(false);
+      });
+    })();
   </script>
 </body>
 </html>

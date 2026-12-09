@@ -177,7 +177,7 @@
   <!-- ===================================================================== -->
   <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-borderline">
     <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Identidad + Navegación de 4 vistas -->
+      <!-- Identidad + Navegación de 5 vistas -->
       <div class="flex flex-wrap items-center gap-4">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-elevated border border-borderline flex items-center justify-center p-1.5">
@@ -566,7 +566,7 @@
             </span>
           </div>
           <p class="text-xs text-gray-400 mt-1">
-            Demos en estado <span class="text-emerald-300 font-semibold">Aceptado</span> separadas automáticamente del pitching activo. Pulsa <strong class="text-gray-200">Editar</strong> para asignar o actualizar su fecha de lanzamiento.
+            Demos en estado <span class="text-emerald-300 font-semibold">Aceptado</span> separadas automáticamente del pitching activo. Pulsa <strong class="text-gray-200">Fecha / Editar</strong> para asignar o actualizar su fecha de lanzamiento.
           </p>
         </div>
 
@@ -2137,7 +2137,6 @@
           });
         }
 
-        // Ordenar: primero los que tienen Fecha_Release próxima/definida, luego por fecha de envío
         releases.sort((a, b) => {
           if (a.Fecha_Release && b.Fecha_Release) {
             return String(a.Fecha_Release).localeCompare(String(b.Fecha_Release));

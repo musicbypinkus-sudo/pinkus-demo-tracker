@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Agenda Familiar</title>
+
+  <!-- Manifiesto PWA dinámico embebido para instalación en pantalla de inicio Android -->
+  <link rel="manifest" id="pwa-manifest" />
+
+  <!-- Tipografía Inter para máxima legibilidad móvil -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      overscroll-behavior-y: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-blue-500/20">
+
+  <!-- Contenedor principal centrado tipo App nativa -->
+  <div class="min-h-screen max-w-lg mx-auto flex flex-col bg-white dark:bg-slate-900 shadow-sm relative pb-24">
+
+    <!-- =====================================================================
+         CABECERA COMPACTA FIJA (Mes/Año, Hoy, Sincronización, Vistas y Filtros)
+         ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 pt-3 pb-2.5">
+      
+      <!-- Fila 1: Navegación de fecha + Botón Hoy + Estado Sync -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-1">
+          <button id="btn-prev" aria-label="Anterior" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h1 id="header-title" class="text-base sm:text-lg font-bold tracking-tight capitalize min-w-[145px] text-center">
+            Cargando...
+          </h1>
+          <button id="btn-next" aria-label="Siguiente" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Indicador de versión para confirmar despliegue en Apps Script -->
+          <span class="text-[10px] font-mono text-slate-400 dark:text-slate-600 select-none">v2.2</span>
+
+          <!-- Botón rápido volver a Hoy -->
+          <button id="btn-today" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">
+            Hoy
+          </button>
+
+          <!-- Botón acceso a Tareas Pendientes (sin fecha) -->
+          <button id="btn-pending-view" title="Tareas pendientes sin fecha" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+            <span id="pending-badge" class="px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">0</span>
+          </button>
+
+          <!-- Botón Sincronizar ahora -->
+          <button id="btn-sync" title="Sincronizar con Google Sheets" class="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition relative">
+            <svg id="sync-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span id="sync-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Selector de Vista (Semana | Mes | Día) -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 mb-2.5">
+        <button data-view="week" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Semana</button>
+        <button data-view="month" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Mes</button>
+        <button data-view="day" class="view-tab py-1.5 text-xs font-semibold rounded-lg transition">Día</button>
+      </div>
+
+      <!-- Fila 3: Filtro rápido por Persona (Todos, Unai, Ninbe, Eder, Familia) -->
+      <div id="person-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <!-- Se renderiza dinámicamente desde JS -->
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         CONTENEDOR PRINCIPAL DE VISTAS (Semana / Mes / Día)
+         ===================================================================== -->
+    <main id="main-content" class="flex-1 px-3 py-3">
+      <!-- Vista renderizada dinámicamente -->
+    </main>
+
+    <!-- =====================================================================
+         BOTÓN FLOTANTE (FAB) "+" PARA PULGAR DERECHO
+         ===================================================================== -->
+    <button id="fab-add" aria-label="Añadir evento" class="fixed bottom-6 right-5 sm:right-[calc(50%-230px)] z-40 w-14 h-14 rounded-2xl bg-slate-900 dark:bg-blue-600 text-white shadow-lg shadow-slate-900/25 dark:shadow-blue-600/30 flex items-center justify-center active:scale-90 transition-transform">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+      </svg>
+    </button>
+
+    <!-- =====================================================================
+         TOAST DE NOTIFICACIÓN RÁPIDA (Sustituye a alert())
+         ===================================================================== -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="toast-msg" class="px-4 py-2.5 rounded-xl bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium shadow-lg whitespace-nowrap">
+        Evento guardado
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =======================================================================
+       MODAL RÁPIDO CREAR / EDITAR EVENTO (Bottom-sheet en móvil)
+       ======================================================================= -->
+  <div id="event-modal" class="fixed inset-0 z-50 hidden">
+    <div id="modal-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-slate-200 dark:border-slate-800 p-5 max-h-[92vh] overflow-y-auto">
+      
+      <div class="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-4 sm:hidden"></div>
+
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modal-title" class="text-lg font-bold">Nuevo evento</h2>
+        <button id="btn-close-modal" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="event-form" class="space-y-4">
+        <input type="hidden" id="event-id" />
+
+        <!-- 1. Título del evento -->
+        <div>
+          <label for="event-title" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">¿Qué plan o cita es?</label>
+          <input type="text" id="event-title" required placeholder="Ej. Pediatra, Partido, Cena..." class="w-full px-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 text-base font-medium outline-none transition" />
+        </div>
+
+        <!-- 2. Selector táctil de Persona (Pills grandes con código de color) -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">¿Para quién es?</label>
+          <div id="modal-person-pills" class="grid grid-cols-2 gap-2"></div>
+          <input type="hidden" id="event-person" value="Unai" />
+        </div>
+
+        <!-- Interruptor Sin Fecha (Tarea Pendiente) -->
+        <label class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 cursor-pointer select-none">
+          <div>
+            <span class="text-sm font-semibold text-amber-900 dark:text-amber-200 block">Sin fecha (Tarea pendiente)</span>
+            <span class="text-[11px] text-amber-700/80 dark:text-amber-300/70">Guárdalo en pendientes hasta decidir día</span>
+          </div>
+          <input type="checkbox" id="event-unscheduled" class="w-4 h-4 accent-amber-600 rounded" />
+        </label>
+
+        <!-- Bloque de Fecha y Hora (se oculta si es Tarea Pendiente) -->
+        <div id="schedule-fields" class="space-y-4">
+          <!-- 3. Fecha y Switch "Todo el día" -->
+          <div class="grid grid-cols-2 gap-3 items-end">
+            <div>
+              <label for="event-date" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Fecha</label>
+              <input type="date" id="event-date" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <label class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 cursor-pointer select-none h-[42px]">
+              <span class="text-sm font-medium">Todo el día</span>
+              <input type="checkbox" id="event-allday" class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+          </div>
+
+          <!-- 4. Hora Inicio y Hora Fin -->
+          <div id="time-fields" class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="event-start" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Hora inicio</label>
+              <input type="time" id="event-start" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="event-end" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Hora fin (opc.)</label>
+              <input type="time" id="event-end" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Notas / Ubicación -->
+        <div>
+          <label for="event-notes" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Notas / Lugar (opcional)</label>
+          <input type="text" id="event-notes" placeholder="Ej. Llevar cartilla, Centro de Salud..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <!-- Botones de acción -->
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-event" class="hidden px-4 py-3 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 font-semibold text-sm hover:bg-red-100 dark:hover:bg-red-900/60 transition">
+            Eliminar
+          </button>
+          <button type="submit" id="btn-save-event" class="flex-1 py-3 px-4 rounded-xl bg-slate-900 dark:bg-blue-600 text-white font-semibold text-sm shadow-md active:scale-[0.98] transition">
+            Guardar evento
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       LÓGICA COMPLETA DE LA APLICACIÓN (100% Nativa para Google Apps Script)
+       ======================================================================= -->
+  <script>
+    /**
+     * 1. CONFIGURACIÓN DE COLORES Y PERSONAS
+     * Código de colores: Unai (Azul), Ninbe (Verde), Eder (Rojo), Familia (Morado)
+     */
+    const PEOPLE = {
+      Unai: {
+        name: 'Unai',
+        bg: 'bg-blue-600',
+        softBg: 'bg-blue-50 dark:bg-blue-950/50',
+        border: 'border-blue-500',
+        text: 'text-blue-700 dark:text-blue-300',
+        dot: 'bg-blue-500',
+      },
+      Ninbe: {
+        name: 'Ninbe',
+        bg: 'bg-emerald-600',
+        softBg: 'bg-emerald-50 dark:bg-emerald-950/50',
+        border: 'border-emerald-500',
+        text: 'text-emerald-700 dark:text-emerald-300',
+        dot: 'bg-emerald-500',
+      },
+      Eder: {
+        name: 'Eder',
+        bg: 'bg-rose-600',
+        softBg: 'bg-rose-50 dark:bg-rose-950/50',
+        border: 'border-rose-500',
+        text: 'text-rose-700 dark:text-rose-300',
+        dot: 'bg-rose-500',
+      },
+      Familia: {
+        name: 'Familia',
+        bg: 'bg-purple-600',
+        softBg: 'bg-purple-50 dark:bg-purple-950/50',
+        border: 'border-purple-500',
+        text: 'text-purple-700 dark:text-purple-300',
+        dot: 'bg-purple-500',
+      },
+    };
+
+    const MONTHS_ES = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const DAYS_SHORT_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    const DAYS_FULL_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+    const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
+
+    /**
+     * 2. ESTADO GLOBAL DE LA APLICACIÓN
+     */
+    const state = {
+      view: 'week',               // 'week' | 'month' | 'day' | 'pending'
+      selectedDate: new Date(),   // Fecha de referencia actual
+      filterPerson: 'ALL',        // 'ALL' | 'Unai' | 'Ninbe' | 'Eder' | 'Familia'
+      pendingSearch: '',          // Texto de búsqueda en tareas pendientes
+      events: [],                 // Lista de eventos y tareas sincronizados
+    };
+
+    /**
+     * 3. UTILIDADES DE FECHAS (Locales sin desfases UTC)
+     */
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(date, days) {
+      const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function getStartOfWeek(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      return new Date(d.setDate(diff));
+    }
+
+    function isSameDay(d1, d2) {
+      return d1.getFullYear() === d2.getFullYear() &&
+             d1.getMonth() === d2.getMonth() &&
+             d1.getDate() === d2.getDate();
+    }
+
+    /**
+     * 4. DATOS INICIALES SI SE ABRE EN VISTA PREVIA FUERA DE GOOGLE
+     */
+    function generateMockEvents() {
+      const today = new Date();
+      const monday = getStartOfWeek(today);
+      return [
+        {
+          id: 'demo-1',
+          title: 'Pediatra revisión',
+          person: 'Eder',
+          date: toISODate(addDays(monday, 1)),
+          allDay: false,
+          startTime: '10:30',
+          endTime: '11:30',
+          notes: 'Centro de Salud - Llevar cartilla',
+        },
+        {
+          id: 'demo-2',
+          title: 'Partido Pádel',
+          person: 'Unai',
+          date: toISODate(addDays(monday, 2)),
+          allDay: false,
+          startTime: '19:00',
+          endTime: '20:30',
+          notes: 'Pista 3 Club Deportivo',
+        },
+        {
+          id: 'demo-3',
+          title: 'Pilates',
+          person: 'Ninbe',
+          date: toISODate(addDays(monday, 3)),
+          allDay: false,
+          startTime: '18:00',
+          endTime: '19:00',
+          notes: '',
+        },
+        {
+          id: 'demo-4',
+          title: 'Comida con los abuelos',
+          person: 'Familia',
+          date: toISODate(addDays(monday, 5)),
+          allDay: false,
+          startTime: '14:00',
+          endTime: '16:30',
+          notes: 'Llevar postre',
+        },
+        {
+          id: 'demo-pending-1',
+          title: 'Revisar seguro del coche',
+          person: 'Unai',
+          date: '',
+          allDay: false,
+          startTime: '',
+          endTime: '',
+          notes: 'Comparar presupuestos antes de renovar',
+        },
+        {
+          id: 'demo-pending-2',
+          title: 'Pedir cita dentista Eder',
+          person: 'Ninbe',
+          date: '',
+          allDay: false,
+          startTime: '',
+          endTime: '',
+          notes: 'Revisión semestral',
+        }
+      ];
+    }
+
+    /**
+     * 5. CAPA DE DATOS Y SINCRONIZACIÓN NATIVA CON GOOGLE APPS SCRIPT
+     */
+    function loadEvents() {
+      const cached = localStorage.getItem('agenda_cached_events');
+      if (cached) {
+        try {
+          state.events = JSON.parse(cached);
+        } catch (e) {}
+      }
+      render();
+
+      if (!IS_GAS_ENV) {
+        if (!state.events.length) {
+          state.events = generateMockEvents();
+          localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
+        }
+        render();
+        return;
+      }
+
+      updateSyncIndicator(true);
+      google.script.run
+        .withSuccessHandler((result) => {
+          updateSyncIndicator(false);
+          if (result && result.status === 'success') {
+            state.events = result.data || [];
+            localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
+            render();
+          } else {
+            showToast('Error al leer Google Sheets');
+          }
+        })
+        .withFailureHandler((err) => {
+          console.error(err);
+          updateSyncIndicator(false);
+          showToast('Sin conexión: mostrando copia local');
+        })
+        .getEvents();
+    }
+
+    function saveEventToBackend(eventObj, isEdit) {
+      if (isEdit) {
+        const idx = state.events.findIndex(e => e.id === eventObj.id);
+        if (idx !== -1) state.events[idx] = eventObj;
+      } else {
+        state.events.push(eventObj);
+      }
+      localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
+      render();
+
+      if (!IS_GAS_ENV) {
+        showToast(isEdit ? 'Evento actualizado' : 'Evento añadido');
+        return;
+      }
+
+      updateSyncIndicator(true);
+      google.script.run
+        .withSuccessHandler((result) => {
+          updateSyncIndicator(false);
+          if (result && result.status === 'success') {
+            showToast('Guardado en Google Sheets ✓');
+          } else {
+            showToast('Error al guardar en la hoja');
+          }
+        })
+        .withFailureHandler((err) => {
+          console.error(err);
+          updateSyncIndicator(false);
+          showToast('Error de conexión al guardar');
+        })
+        .saveEvent(eventObj, isEdit);
+    }
+
+    function deleteEventFromBackend(eventId) {
+      state.events = state.events.filter(e => e.id !== eventId);
+      localStorage.setItem('agenda_cached_events', JSON.stringify(state.events));
+      render();
+
+      if (!IS_GAS_ENV) {
+        showToast('Evento eliminado');
+        return;
+      }
+
+      updateSyncIndicator(true);
+      google.script.run
+        .withSuccessHandler((result) => {
+          updateSyncIndicator(false);
+          if (result && result.status === 'success') {
+            showToast('Eliminado de Google Sheets ✓');
+          } else {
+            showToast('Error al eliminar');
+          }
+        })
+        .withFailureHandler((err) => {
+          console.error(err);
+          updateSyncIndicator(false);
+          showToast('Error de conexión al eliminar');
+        })
+        .deleteEvent(eventId);
+    }
+
+    function updateSyncIndicator(isSpinning) {
+      const icon = document.getElementById('sync-icon');
+      if (isSpinning) {
+        icon.classList.add('animate-spin', 'text-blue-500');
+      } else {
+        icon.classList.remove('animate-spin', 'text-blue-500');
+      }
+    }
+
+    /**
+     * 6. FILTRADO Y ORDENACIÓN DE EVENTOS
+     */
+    function getFilteredEventsForDate(isoDate) {
+      if (!Array.isArray(state.events)) return [];
+      return state.events
+        .filter(ev => ev && typeof ev.date === 'string' && ev.date.trim() === isoDate)
+        .filter(ev => state.filterPerson === 'ALL' || ev.person === state.filterPerson)
+        .sort((a, b) => {
+          if (a.allDay && !b.allDay) return -1;
+          if (!a.allDay && b.allDay) return 1;
+          return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+        });
+    }
+
+    function getPendingTasks() {
+      const query = state.pendingSearch.trim().toLowerCase();
+      return state.events
+        .map((ev, index) => ({ ...ev, _order: ev.rowIndex !== undefined ? ev.rowIndex : index }))
+        .filter(ev => !ev.date || ev.date.trim() === '')
+        .filter(ev => state.filterPerson === 'ALL' || ev.person === state.filterPerson)
+        .filter(ev => {
+          if (!query) return true;
+          return (ev.title || '').toLowerCase().includes(query) ||
+                 (ev.notes || '').toLowerCase().includes(query);
+        })
+        .sort((a, b) => b._order - a._order);
+    }
+
+    /**
+     * 7. RENDERIZADO DE LA INTERFAZ
+     */
+    function render() {
+      try {
+        renderHeader();
+        renderFilters();
+
+        const container = document.getElementById('main-content');
+        if (state.view === 'week') {
+          renderWeekView(container);
+        } else if (state.view === 'month') {
+          renderMonthView(container);
+        } else if (state.view === 'day') {
+          renderDayView(container);
+        } else {
+          renderPendingView(container);
+        }
+      } catch (err) {
+        console.error('Error de renderizado:', err);
+        document.getElementById('main-content').innerHTML = `
+          <div class="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 text-xs">
+            <p class="font-bold mb-1">Se detectó un dato antiguo en memoria:</p>
+            <p class="mb-3">${escapeHtml(err.message)}</p>
+            <button onclick="localStorage.removeItem('agenda_cached_events'); location.reload();" class="px-3 py-2 rounded-xl bg-red-600 text-white font-semibold">
+              Limpiar caché y recargar
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function renderHeader() {
+      const titleEl = document.getElementById('header-title');
+      const d = state.selectedDate;
+      const isPending = state.view === 'pending';
+
+      document.getElementById('btn-prev').classList.toggle('invisible', isPending);
+      document.getElementById('btn-next').classList.toggle('invisible', isPending);
+
+      if (isPending) {
+        titleEl.textContent = 'Tareas pendientes';
+      } else if (state.view === 'week') {
+        const start = getStartOfWeek(d);
+        const end = addDays(start, 6);
+        if (start.getMonth() === end.getMonth()) {
+          titleEl.textContent = `${MONTHS_ES[start.getMonth()]} ${start.getFullYear()}`;
+        } else {
+          titleEl.textContent = `${MONTHS_ES[start.getMonth()].slice(0, 3)} - ${MONTHS_ES[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
+        }
+      } else if (state.view === 'month') {
+        titleEl.textContent = `${MONTHS_ES[d.getMonth()]} ${d.getFullYear()}`;
+      } else {
+        titleEl.textContent = `${d.getDate()} ${MONTHS_ES[d.getMonth()]} ${d.getFullYear()}`;
+      }
+
+      const totalPending = state.events.filter(ev => !ev.date || ev.date.trim() === '').length;
+      document.getElementById('pending-badge').textContent = totalPending;
+
+      const pendingBtn = document.getElementById('btn-pending-view');
+      pendingBtn.className = isPending
+        ? 'flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-xl bg-amber-500 text-white shadow-xs active:scale-95 transition'
+        : 'flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition';
+
+      document.getElementById('pending-badge').className = isPending
+        ? 'px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-white/25 text-white'
+        : 'px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300';
+
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.dataset.view === state.view;
+        btn.className = active
+          ? 'view-tab py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition'
+          : 'view-tab py-1.5 text-xs font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition';
+      });
+    }
+
+    function renderFilters() {
+      const container = document.getElementById('person-filters');
+      const items = [
+        { key: 'ALL', label: 'Todos', dot: 'bg-slate-400' },
+        ...Object.values(PEOPLE).map(p => ({ key: p.name, label: p.name, dot: p.dot }))
+      ];
+
+      container.innerHTML = items.map(item => {
+        const isSelected = state.filterPerson === item.key;
+        const activeClasses = isSelected
+          ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-semibold shadow-xs'
+          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700';
+
+        return `
+          <button onclick="setPersonFilter('${item.key}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs shrink-0 transition active:scale-95 ${activeClasses}">
+            <span class="w-2 h-2 rounded-full ${item.dot}"></span>
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /**
+     * VISTA 1: SEMANAL (Lista Vertical Compacta optimizada para móvil)
+     */
+    function renderWeekView(container) {
+      const start = getStartOfWeek(state.selectedDate);
+      const today = new Date();
+      let html = `<div class="space-y-2.5">`;
+
+      for (let i = 0; i < 7; i++) {
+        const currentDay = addDays(start, i);
+        const iso = toISODate(currentDay);
+        const isToday = isSameDay(currentDay, today);
+        const events = getFilteredEventsForDate(iso);
+
+        const dayCardBorder = isToday
+          ? 'border-blue-500 dark:border-blue-500 ring-1 ring-blue-500/30 bg-blue-50/30 dark:bg-blue-950/15'
+          : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900';
+
+        html += `
+          <div class="rounded-2xl border ${dayCardBorder} overflow-hidden transition">
+            <div class="flex items-center justify-between px-3.5 py-2 ${events.length > 0 ? 'border-b border-slate-100 dark:border-slate-800/80' : ''}">
+              <button onclick="openDayDetail('${iso}')" class="flex items-center gap-2 text-left">
+                <span class="text-xs font-bold uppercase tracking-wider ${isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}">
+                  ${DAYS_SHORT_ES[i]}
+                </span>
+                <span class="text-sm font-bold ${isToday ? 'bg-blue-600 text-white px-2 py-0.5 rounded-lg' : 'text-slate-800 dark:text-slate-200'}">
+                  ${currentDay.getDate()} ${MONTHS_ES[currentDay.getMonth()].slice(0, 3).toLowerCase()}
+                </span>
+                ${isToday ? '<span class="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 ml-1">Hoy</span>' : ''}
+              </button>
+
+              <button onclick="openNewEventModal('${iso}')" aria-label="Añadir evento el ${iso}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              </button>
+            </div>
+        `;
+
+        if (events.length === 0) {
+          html += `
+            <div onclick="openNewEventModal('${iso}')" class="px-3.5 py-2 text-xs text-slate-400 dark:text-slate-600 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              Sin planes · Toca para añadir
+            </div>
+          `;
+        } else {
+          html += `<div class="divide-y divide-slate-100 dark:divide-slate-800/70">`;
+          events.forEach(ev => {
+            const p = PEOPLE[ev.person] || PEOPLE.Familia;
+            const timeLabel = ev.allDay
+              ? 'Todo el día'
+              : `${ev.startTime}${ev.endTime ? ' - ' + ev.endTime : ''}`;
+
+            html += `
+              <div onclick="openEditEventModal('${ev.id}')" class="flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 active:bg-slate-100 transition">
+                <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0 mt-0.5"></div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(ev.title)}</p>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${p.softBg} ${p.text}">
+                      ${p.name}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <span class="font-medium">${timeLabel}</span>
+                    ${ev.notes ? `<span class="truncate">· ${escapeHtml(ev.notes)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        html += `</div>`;
+      }
+
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    /**
+     * VISTA 2: MENSUAL (Cuadrícula compacta con indicadores + eventos del día debajo)
+     */
+    function renderMonthView(container) {
+      const year = state.selectedDate.getFullYear();
+      const month = state.selectedDate.getMonth();
+      const firstDayOfMonth = new Date(year, month, 1);
+      const startGrid = getStartOfWeek(firstDayOfMonth);
+      const today = new Date();
+      const selectedIso = toISODate(state.selectedDate);
+
+      let html = `
+        <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 mb-4">
+          <div class="grid grid-cols-7 text-center mb-1.5">
+            ${DAYS_SHORT_ES.map(d => `<span class="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500">${d}</span>`).join('')}
+          </div>
+          <div class="grid grid-cols-7 gap-1">
+      `;
+
+      for (let i = 0; i < 42; i++) {
+        const cellDate = addDays(startGrid, i);
+        const isCurrentMonth = cellDate.getMonth() === month;
+        const iso = toISODate(cellDate);
+        const isToday = isSameDay(cellDate, today);
+        const isSelected = iso === selectedIso;
+        const dayEvents = getFilteredEventsForDate(iso);
+
+        let cellClasses = 'h-12 rounded-xl flex flex-col items-center justify-center relative transition active:scale-95 ';
+        if (isSelected) {
+          cellClasses += 'bg-slate-900 text-white dark:bg-blue-600 font-bold shadow-xs';
+        } else if (isToday) {
+          cellClasses += 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold ring-1 ring-blue-500/40';
+        } else if (isCurrentMonth) {
+          cellClasses += 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium';
+        } else {
+          cellClasses += 'text-slate-300 dark:text-slate-700';
+        }
+
+        const dotsHtml = dayEvents.slice(0, 4).map(ev => {
+          const p = PEOPLE[ev.person] || PEOPLE.Familia;
+          const dotColor = isSelected ? 'bg-white' : p.dot;
+          return `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>`;
+        }).join('');
+
+        html += `
+          <button onclick="selectMonthDate('${iso}')" class="${cellClasses}">
+            <span class="text-xs leading-none">${cellDate.getDate()}</span>
+            <div class="flex items-center gap-0.5 mt-1.5 h-1.5">
+              ${dotsHtml}
+            </div>
+          </button>
+        `;
+      }
+
+      html += `</div></div>`;
+
+      // Desglose de eventos del día seleccionado debajo de la cuadrícula
+      const selectedEvents = getFilteredEventsForDate(selectedIso);
+      const selDateObj = state.selectedDate;
+
+      html += `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              ${DAYS_FULL_ES[selDateObj.getDay()]}, ${selDateObj.getDate()} de ${MONTHS_ES[selDateObj.getMonth()]}
+            </h3>
+            <button onclick="openNewEventModal('${selectedIso}')" class="text-xs font-semibold text-blue-600 dark:text-blue-400">
+              + Añadir aquí
+            </button>
+          </div>
+      `;
+
+      if (selectedEvents.length === 0) {
+        html += `
+          <div onclick="openNewEventModal('${selectedIso}')" class="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-400 dark:text-slate-500 cursor-pointer">
+            No hay eventos este día · Toca para crear uno
+          </div>
+        `;
+      } else {
+        selectedEvents.forEach(ev => {
+          html += renderDetailedEventCard(ev);
+        });
+      }
+
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    /**
+     * VISTA 3: DIARIA (Desglose detallado de un día concreto)
+     */
+    function renderDayView(container) {
+      const iso = toISODate(state.selectedDate);
+      const events = getFilteredEventsForDate(iso);
+      const isToday = isSameDay(state.selectedDate, new Date());
+
+      let html = `
+        <div class="mb-3 flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-700 dark:text-slate-200">
+              ${DAYS_FULL_ES[state.selectedDate.getDay()]}
+            </span>
+            ${isToday ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">Hoy</span>' : ''}
+          </div>
+          <span class="text-xs text-slate-500 dark:text-slate-400">
+            ${events.length} ${events.length === 1 ? 'evento' : 'eventos'}
+          </span>
+        </div>
+      `;
+
+      if (events.length === 0) {
+        html += `
+          <div class="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Día libre sin planes</p>
+            <button onclick="openNewEventModal('${iso}')" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold">
+              Añadir primer evento
+            </button>
+          </div>
+        `;
+      } else {
+        html += `<div class="space-y-2.5">`;
+        events.forEach(ev => {
+          html += renderDetailedEventCard(ev);
+        });
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+    }
+
+    /**
+     * VISTA 4: TAREAS PENDIENTES (Sin fecha asignada, buscador y ordenación reciente)
+     */
+    function renderPendingView(container) {
+      const tasks = getPendingTasks();
+
+      let html = `
+        <div class="mb-3 space-y-2.5">
+          <!-- Buscador instantáneo -->
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+            </svg>
+            <input
+              type="search"
+              id="pending-search-input"
+              value="${escapeHtml(state.pendingSearch)}"
+              oninput="onPendingSearchInput(this.value)"
+              placeholder="Buscar tarea pendiente o nota..."
+              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-sm outline-none focus:ring-2 focus:ring-amber-500 transition"
+            />
+          </div>
+
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              ${tasks.length} ${tasks.length === 1 ? 'tarea pendiente' : 'tareas pendientes'}
+            </span>
+            <button onclick="openNewEventModal(null, true)" class="text-xs font-semibold text-amber-600 dark:text-amber-400">
+              + Nueva pendiente
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (tasks.length === 0) {
+        html += `
+          <div class="rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">
+              ${state.pendingSearch ? 'No hay tareas que coincidan con tu búsqueda' : 'No hay tareas pendientes sin fecha'}
+            </p>
+            ${!state.pendingSearch ? `
+              <button onclick="openNewEventModal(null, true)" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold">
+                Apuntar tarea pendiente
+              </button>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        html += `<div class="space-y-2.5">`;
+        tasks.forEach(task => {
+          const p = PEOPLE[task.person] || PEOPLE.Familia;
+          html += `
+            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs flex items-start gap-3">
+              <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0"></div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${p.softBg} ${p.text}">
+                    ${p.name}
+                  </span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+                    Sin fecha
+                  </span>
+                </div>
+                <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                  ${escapeHtml(task.title)}
+                </h4>
+                ${task.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">📝 ${escapeHtml(task.notes)}</p>` : ''}
+
+                <div class="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button onclick="openEditEventModal('${task.id}', true)" class="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition">
+                    📅 Poner fecha
+                  </button>
+                  <button onclick="openEditEventModal('${task.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition">
+                    Editar
+                  </button>
+                  <button onclick="quickDeleteEvent('${task.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 transition">
+                    Borrar
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+
+      if (state.pendingSearch) {
+        const input = document.getElementById('pending-search-input');
+        if (input) {
+          input.focus();
+          const len = input.value.length;
+          input.setSelectionRange(len, len);
+        }
+      }
+    }
+
+    function onPendingSearchInput(val) {
+      state.pendingSearch = val;
+      renderPendingView(document.getElementById('main-content'));
+    }
+
+    function renderDetailedEventCard(ev) {
+      const p = PEOPLE[ev.person] || PEOPLE.Familia;
+      const timeText = ev.allDay
+        ? 'Todo el día'
+        : `${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}`;
+
+      return `
+        <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs flex items-start gap-3">
+          <div class="w-1.5 self-stretch rounded-full ${p.bg} shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${p.softBg} ${p.text}">
+                ${p.name}
+              </span>
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                ${timeText}
+              </span>
+            </div>
+            <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+              ${escapeHtml(ev.title)}
+            </h4>
+            ${ev.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">📍 ${escapeHtml(ev.notes)}</p>` : ''}
+            
+            <div class="flex items-center justify-end gap-2 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button onclick="openEditEventModal('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition">
+                Editar
+              </button>
+              <button onclick="quickDeleteEvent('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 transition">
+                Borrar
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * 8. INTERACCIONES Y MODALES
+     */
+    function setPersonFilter(personKey) {
+      state.filterPerson = personKey;
+      render();
+    }
+
+    function selectMonthDate(iso) {
+      state.selectedDate = parseISODate(iso);
+      render();
+    }
+
+    function openDayDetail(iso) {
+      state.selectedDate = parseISODate(iso);
+      state.view = 'day';
+      render();
+    }
+
+    function navigateDate(direction) {
+      if (state.view === 'pending') return;
+      const d = state.selectedDate;
+      if (state.view === 'week') {
+        state.selectedDate = addDays(d, direction * 7);
+      } else if (state.view === 'month') {
+        state.selectedDate = new Date(d.getFullYear(), d.getMonth() + direction, 1);
+      } else {
+        state.selectedDate = addDays(d, direction);
+      }
+      render();
+    }
+
+    function renderModalPersonPills(selectedPerson) {
+      document.getElementById('event-person').value = selectedPerson;
+      const container = document.getElementById('modal-person-pills');
+      container.innerHTML = Object.values(PEOPLE).map(p => {
+        const isSelected = p.name === selectedPerson;
+        const classes = isSelected
+          ? `${p.bg} text-white border-transparent shadow-sm scale-[1.01]`
+          : `bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-200 dark:hover:bg-slate-700`;
+
+        return `
+          <button type="button" onclick="renderModalPersonPills('${p.name}')" class="flex items-center justify-center gap-2 py-3 px-3 rounded-xl border text-sm font-bold transition active:scale-95 ${classes}">
+            <span class="w-2.5 h-2.5 rounded-full ${isSelected ? 'bg-white' : p.dot}"></span>
+            <span>${p.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleUnscheduledFields(isUnscheduled) {
+      const scheduleFields = document.getElementById('schedule-fields');
+      const dateInput = document.getElementById('event-date');
+      scheduleFields.classList.toggle('hidden', isUnscheduled);
+      dateInput.required = !isUnscheduled;
+      document.getElementById('btn-save-event').textContent = isUnscheduled
+        ? 'Guardar tarea pendiente'
+        : 'Guardar evento';
+    }
+
+    function openNewEventModal(prefillDateIso = null, forceUnscheduled = null) {
+      const isUnscheduled = forceUnscheduled !== null
+        ? forceUnscheduled
+        : (state.view === 'pending' && !prefillDateIso);
+
+      document.getElementById('modal-title').textContent = isUnscheduled ? 'Nueva tarea pendiente' : 'Nuevo evento';
+      document.getElementById('event-id').value = '';
+      document.getElementById('event-title').value = '';
+      document.getElementById('event-date').value = prefillDateIso || toISODate(state.selectedDate);
+      document.getElementById('event-allday').checked = false;
+      document.getElementById('time-fields').classList.remove('hidden');
+
+      document.getElementById('event-unscheduled').checked = isUnscheduled;
+      toggleUnscheduledFields(isUnscheduled);
+
+      const now = new Date();
+      const nextHour = String((now.getHours() + 1) % 24).padStart(2, '0');
+      const endHour = String((now.getHours() + 2) % 24).padStart(2, '0');
+      document.getElementById('event-start').value = `${nextHour}:00`;
+      document.getElementById('event-end').value = `${endHour}:00`;
+      document.getElementById('event-notes').value = '';
+
+      const defaultPerson = state.filterPerson !== 'ALL' ? state.filterPerson : 'Unai';
+      renderModalPersonPills(defaultPerson);
+
+      document.getElementById('btn-delete-event').classList.add('hidden');
+      document.getElementById('event-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('event-title').focus(), 100);
+    }
+
+    function openEditEventModal(eventId, focusDateSchedule = false) {
+      const ev = state.events.find(e => e.id === eventId);
+      if (!ev) return;
+
+      const isCurrentlyUnscheduled = !ev.date || ev.date.trim() === '';
+      const shouldBeUnscheduled = focusDateSchedule ? false : isCurrentlyUnscheduled;
+
+      document.getElementById('modal-title').textContent = focusDateSchedule
+        ? 'Asignar fecha al calendario'
+        : (shouldBeUnscheduled ? 'Editar tarea pendiente' : 'Editar evento');
+
+      document.getElementById('event-id').value = ev.id;
+      document.getElementById('event-title').value = ev.title;
+      document.getElementById('event-date').value = ev.date || toISODate(state.selectedDate);
+      document.getElementById('event-allday').checked = Boolean(ev.allDay);
+      document.getElementById('time-fields').classList.toggle('hidden', Boolean(ev.allDay));
+      document.getElementById('event-start').value = ev.startTime || '09:00';
+      document.getElementById('event-end').value = ev.endTime || '';
+      document.getElementById('event-notes').value = ev.notes || '';
+
+      document.getElementById('event-unscheduled').checked = shouldBeUnscheduled;
+      toggleUnscheduledFields(shouldBeUnscheduled);
+
+      renderModalPersonPills(ev.person);
+
+      document.getElementById('btn-delete-event').classList.remove('hidden');
+      document.getElementById('event-modal').classList.remove('hidden');
+    }
+
+    function closeEventModal() {
+      document.getElementById('event-modal').classList.add('hidden');
+    }
+
+    function quickDeleteEvent(eventId) {
+      deleteEventFromBackend(eventId);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * 9. ARRANQUE DE LA APLICACIÓN
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      const manifest = {
+        name: 'Agenda Familiar',
+        short_name: 'Agenda',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0f172a',
+        theme_color: '#2563eb',
+        icons: [
+          {
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232563eb'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E📅%3C/text%3E%3C/svg%3E",
+            sizes: '192x192',
+            type: 'image/svg+xml',
+          }
+        ]
+      };
+      document.getElementById('pwa-manifest').setAttribute(
+        'href',
+        'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest))
+      );
+
+      document.getElementById('btn-prev').addEventListener('click', () => navigateDate(-1));
+      document.getElementById('btn-next').addEventListener('click', () => navigateDate(1));
+      document.getElementById('btn-today').addEventListener('click', () => {
+        state.selectedDate = new Date();
+        if (state.view === 'pending') state.view = 'week';
+        render();
+      });
+
+      document.getElementById('btn-pending-view').addEventListener('click', () => {
+        state.view = state.view === 'pending' ? 'week' : 'pending';
+        render();
+      });
+
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.view = btn.dataset.view;
+          render();
+        });
+      });
+
+      document.getElementById('fab-add').addEventListener('click', () => openNewEventModal());
+
+      document.getElementById('event-unscheduled').addEventListener('change', (e) => {
+        toggleUnscheduledFields(e.target.checked);
+      });
+
+      document.getElementById('event-allday').addEventListener('change', (e) => {
+        document.getElementById('time-fields').classList.toggle('hidden', e.target.checked);
+      });
+
+      document.getElementById('event-start').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) return;
+        const [h, m] = val.split(':').map(Number);
+        const endH = String((h + 1) % 24).padStart(2, '0');
+        document.getElementById('event-end').value = `${endH}:${String(m).padStart(2, '0')}`;
+      });
+
+      document.getElementById('event-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const existingId = document.getElementById('event-id').value;
+        const isEdit = Boolean(existingId);
+        const isUnscheduled = document.getElementById('event-unscheduled').checked;
+        const allDay = !isUnscheduled && document.getElementById('event-allday').checked;
+
+        const eventObj = {
+          id: isEdit ? existingId : 'ev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title: document.getElementById('event-title').value.trim(),
+          person: document.getElementById('event-person').value,
+          date: isUnscheduled ? '' : document.getElementById('event-date').value,
+          allDay: allDay,
+          startTime: (isUnscheduled || allDay) ? '' : document.getElementById('event-start').value,
+          endTime: (isUnscheduled || allDay) ? '' : document.getElementById('event-end').value,
+          notes: document.getElementById('event-notes').value.trim(),
+        };
+
+        closeEventModal();
+        saveEventToBackend(eventObj, isEdit);
+      });
+
+      document.getElementById('btn-delete-event').addEventListener('click', () => {
+        const id = document.getElementById('event-id').value;
+        if (id) {
+          closeEventModal();
+          deleteEventFromBackend(id);
+        }
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeEventModal);
+      document.getElementById('modal-backdrop').addEventListener('click', closeEventModal);
+
+      document.getElementById('btn-sync').addEventListener('click', () => {
+        loadEvents();
+        showToast('Actualizando agenda...');
+      });
+
+      // Gestos táctiles (swipe izquierda/derecha) para navegar entre semanas, meses o días
+      let touchStartX = 0;
+      let touchStartY = 0;
+      const mainEl = document.getElementById('main-content');
+
+      mainEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      mainEl.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length !== 1) return;
+        const deltaX = e.changedTouches[0].clientX - touchStartX;
+        const deltaY = e.changedTouches[0].clientY - touchStartY;
+
+        if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+          if (deltaX < 0) {
+            navigateDate(1);
+          } else {
+            navigateDate(-1);
+          }
+        }
+      }, { passive: true });
+
+      loadEvents();
+    });
+  </script>
+</body>
+</html>

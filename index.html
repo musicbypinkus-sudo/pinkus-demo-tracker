@@ -621,13 +621,21 @@
               Registra producciones de Pinkus con BPM, tonalidad, género y notas técnicas.
             </p>
           </div>
-          <button
-            type="button"
-            id="btn-focus-new-track"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
-          >
-            + Nuevo Track
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="tracks-search"
+              type="text"
+              placeholder="Filtrar track, género o tonalidad..."
+              class="px-3 py-1.5 rounded-lg bg-canvas border border-borderline text-xs text-white placeholder-gray-500 focus:outline-none focus:border-sky-500"
+            />
+            <button
+              type="button"
+              id="btn-focus-new-track"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
+            >
+              + Nuevo Track
+            </button>
+          </div>
         </div>
 
         <form id="quick-track-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -674,7 +682,24 @@
         </form>
       </div>
 
-      <div id="tracks-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <div class="bg-surface border border-borderline rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="dense-table w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Título</th>
+                <th>BPM</th>
+                <th>Key</th>
+                <th>Género</th>
+                <th>Notas de producción</th>
+                <th>Historial de envíos</th>
+              </tr>
+            </thead>
+            <tbody id="tracks-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- ------------------------------------------------------------------- -->
@@ -2314,52 +2339,56 @@
       }
 
       function renderTracksView() {
-        const grid = document.getElementById('tracks-grid');
+        const tbody = document.getElementById('tracks-tbody');
         const { labelMap } = getMaps();
-        const tracks = state.data.tracks || [];
+        const searchEl = document.getElementById('tracks-search');
+        const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+        let tracks = state.data.tracks || [];
+        if (q) {
+          tracks = tracks.filter(t =>
+            [t.Track_ID, t.Titulo, t.BPM, t.Tonalidad, t.Genero, t.Notas_Produccion]
+              .join(' ')
+              .toLowerCase()
+              .includes(q)
+          );
+        }
 
         if (!tracks.length) {
-          grid.innerHTML = `<div class="col-span-full bg-surface border border-borderline rounded-xl p-8 text-center text-xs font-mono-num text-gray-400">No hay tracks registrados.</div>`;
+          tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-xs font-mono-num text-gray-400">No hay tracks registrados con ese filtro.</td></tr>`;
           return;
         }
 
-        grid.innerHTML = tracks.map(track => {
+        tbody.innerHTML = tracks.map(track => {
           const subs = (state.data.submissions || []).filter(s => s.Track_ID === track.Track_ID);
-          const historyHtml = subs.length
-            ? subs.map(s => {
+          const historyPills = subs.length
+            ? `<div class="flex flex-wrap items-center gap-1.5">` +
+              subs.map(s => {
                 const lbl = labelMap[s.Sello_ID] || {};
+                const labelName = lbl.Sello_Sublabel || (s.Estado === 'Working on it' ? 'WIP' : 'Sin sello');
                 return `
-                  <div class="flex items-center justify-between gap-2 py-1.5 border-t border-borderline/50 text-xs">
-                    <div class="truncate">
-                      <span class="font-semibold text-gray-200">${escapeHtml(lbl.Sello_Sublabel || 'Sin sello (WIP)')}</span>
-                      ${s.SoundCloud_URL ? `<a href="${escapeHtml(s.SoundCloud_URL)}" target="_blank" rel="noopener noreferrer" class="ml-1.5 font-mono-num text-[11px] text-sky-400 hover:underline">[SC]</a>` : ''}
-                    </div>
-                    ${statusBadgeHtml(s.Estado)}
-                  </div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-canvas border border-borderline text-[11px]">
+                    <span class="text-gray-200 font-medium">${escapeHtml(labelName)}</span>
+                    <span class="text-gray-500">·</span>
+                    <span class="font-mono-num text-[10px] text-sky-300">${escapeHtml(s.Estado)}</span>
+                  </span>
                 `;
-              }).join('')
-            : `<div class="text-xs font-mono-num text-gray-500 pt-2 border-t border-borderline/50">Sin envíos registrados</div>`;
+              }).join('') +
+              `</div>`
+            : `<span class="font-mono-num text-xs text-gray-500">—</span>`;
 
           return `
-            <div class="bg-surface border border-borderline rounded-xl p-4 flex flex-col justify-between gap-3">
-              <div class="space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <span class="font-mono-num text-[11px] text-gray-400">${escapeHtml(track.Track_ID)}</span>
-                    <h3 class="text-base font-bold text-white">${escapeHtml(track.Titulo)}</h3>
-                  </div>
-                  <span class="font-mono-num text-xs px-2 py-0.5 rounded bg-elevated border border-borderline text-sky-300">
-                    ${escapeHtml(track.BPM || '—')} BPM · ${escapeHtml(track.Tonalidad || '—')}
-                  </span>
-                </div>
-                <div class="text-xs font-mono-num text-amber-300/90">${escapeHtml(track.Genero || '—')}</div>
-                <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(track.Notas_Produccion || 'Sin notas.')}</p>
-              </div>
-              <div class="space-y-1">
-                <div class="text-[11px] font-mono-num uppercase text-gray-400">Historial (${subs.length})</div>
-                ${historyHtml}
-              </div>
-            </div>
+            <tr>
+              <td class="font-mono-num text-xs text-gray-400 whitespace-nowrap">${escapeHtml(track.Track_ID)}</td>
+              <td class="font-semibold text-white whitespace-nowrap">${escapeHtml(track.Titulo)}</td>
+              <td class="font-mono-num text-xs text-sky-300 whitespace-nowrap">${escapeHtml(track.BPM || '—')}</td>
+              <td class="font-mono-num text-xs text-gray-200 whitespace-nowrap">${escapeHtml(track.Tonalidad || '—')}</td>
+              <td class="text-xs text-amber-300/90 whitespace-nowrap">${escapeHtml(track.Genero || '—')}</td>
+              <td class="text-xs text-gray-300 max-w-[300px] truncate" title="${escapeHtml(track.Notas_Produccion || '')}">
+                ${escapeHtml(track.Notas_Produccion || '—')}
+              </td>
+              <td>${historyPills}</td>
+            </tr>
           `;
         }).join('');
       }
@@ -2834,6 +2863,8 @@
         document.getElementById('btn-focus-new-track').addEventListener('click', () => {
           document.getElementById('track-input-titulo').focus();
         });
+
+        document.getElementById('tracks-search').addEventListener('input', renderTracksView);
 
         document.getElementById('quick-track-form').addEventListener('submit', async e => {
           e.preventDefault();

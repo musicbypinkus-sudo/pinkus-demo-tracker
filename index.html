@@ -160,6 +160,21 @@
       background: rgba(24, 30, 41, 0.85);
     }
 
+    /* Estilos para arrastrar y soltar en Working on it */
+    .working-row {
+      transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+    }
+    .working-row.dragging {
+      opacity: 0.45;
+      background: rgba(20, 184, 166, 0.12);
+    }
+    .working-row.drag-over-top {
+      box-shadow: inset 0 2px 0 0 #2dd4bf;
+    }
+    .working-row.drag-over-bottom {
+      box-shadow: inset 0 -2px 0 0 #2dd4bf;
+    }
+
     .spin-slow {
       animation: spin 1s linear infinite;
     }
@@ -524,13 +539,14 @@
             </span>
           </div>
           <span class="text-[11px] text-gray-400">
-            Cuando decidas sello y tengas link privado, pulsa <strong class="text-gray-200">Asignar Sello / Editar</strong>.
+            Arrastra desde <strong class="text-teal-300 font-mono-num">⋮⋮</strong> para priorizar · Cuando decidas sello y link, pulsa <strong class="text-gray-200">Asignar Sello / Editar</strong>.
           </span>
         </div>
         <div class="overflow-x-auto">
           <table class="dense-table w-full text-left border-collapse">
             <thead>
               <tr>
+                <th class="w-12 text-center">#</th>
                 <th>Track</th>
                 <th>Especificaciones</th>
                 <th>Estado</th>
@@ -540,7 +556,7 @@
             </thead>
             <tbody id="working-tbody">
               <tr>
-                <td colspan="5" class="text-center py-6 text-gray-500 font-mono-num text-xs">
+                <td colspan="6" class="text-center py-6 text-gray-500 font-mono-num text-xs">
                   No hay demos en Working on it.
                 </td>
               </tr>
@@ -1413,6 +1429,7 @@
               Fecha_Envio: '',
               Fecha_Ultimo_FollowUp: '',
               Fecha_Release: '',
+              Orden_Working: 1,
               Estado: 'Working on it',
               Gmail_Thread_ID: '',
               Veredicto_Auto: 'En estudio / Pendiente de sello',
@@ -1437,6 +1454,7 @@
           showArchived: false
         },
         selectedIds: new Set(),
+        draggedWorkingId: null,
         isLoading: false,
         usingFallback: false
       };
@@ -1688,7 +1706,8 @@
           const envioId = nextSequentialId(db.submissions, 'Envio_ID', 'ENV-');
 
           if (isWorkingOnIt) {
-            db.submissions.unshift({
+            const workingCount = db.submissions.filter(s => s.Estado === 'Working on it' && !isArchived(s)).length;
+            db.submissions.push({
               Envio_ID: envioId,
               Track_ID: trackId,
               Sello_ID: '',
@@ -1696,6 +1715,7 @@
               Fecha_Envio: '',
               Fecha_Ultimo_FollowUp: '',
               Fecha_Release: '',
+              Orden_Working: workingCount + 1,
               Estado: 'Working on it',
               Gmail_Thread_ID: '',
               Veredicto_Auto: 'En estudio / Pendiente de sello',
@@ -1786,6 +1806,25 @@
             }
           });
           return { archivedCount: count };
+        }
+
+        if (action === 'reorderWorking') {
+          const orderedIds = Array.isArray(payload.orderedIds) ? payload.orderedIds : [];
+          const orderMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
+
+          db.submissions.forEach(s => {
+            if (orderMap.has(s.Envio_ID)) {
+              s.Orden_Working = orderMap.get(s.Envio_ID);
+            }
+          });
+
+          const workingSorted = db.submissions
+            .filter(s => s.Estado === 'Working on it' && !isArchived(s))
+            .sort((a, b) => (Number(a.Orden_Working) || 9999) - (Number(b.Orden_Working) || 9999));
+
+          const others = db.submissions.filter(s => !(s.Estado === 'Working on it' && !isArchived(s)));
+          db.submissions = [...others, ...workingSorted];
+          return { reordered: orderedIds.length };
         }
 
         if (action === 'upsertTrack') {
@@ -2263,10 +2302,12 @@
 
         let workingList = (state.data.submissions || [])
           .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
-          .map(sub => ({
+          .map((sub, idx) => ({
             ...sub,
+            _orderNum: sub.Orden_Working !== undefined && sub.Orden_Working !== '' ? Number(sub.Orden_Working) : idx + 1,
             _track: trackMap[sub.Track_ID] || {}
-          }));
+          }))
+          .sort((a, b) => a._orderNum - b._orderNum);
 
         if (state.filters.trackId !== 'ALL') {
           workingList = workingList.filter(i => i.Track_ID === state.filters.trackId);
@@ -2290,7 +2331,7 @@
         if (!workingList.length) {
           tbody.innerHTML = `
             <tr>
-              <td colspan="5" class="text-center py-6 text-gray-500 font-mono-num text-xs">
+              <td colspan="6" class="text-center py-6 text-gray-500 font-mono-num text-xs">
                 No hay demos en Working on it. Usa "+ Nuevo Envío" sin sello ni enlace para añadir una idea o WIP.
               </td>
             </tr>
@@ -2298,8 +2339,23 @@
           return;
         }
 
-        tbody.innerHTML = workingList.map(item => `
-          <tr>
+        const isFiltered = Boolean(q) || state.filters.trackId !== 'ALL';
+
+        tbody.innerHTML = workingList.map((item, idx) => `
+          <tr
+            class="working-row"
+            draggable="${isFiltered ? 'false' : 'true'}"
+            data-envio-id="${escapeHtml(item.Envio_ID)}"
+          >
+            <td class="text-center whitespace-nowrap select-none">
+              <div class="inline-flex items-center gap-1.5">
+                <span
+                  class="${isFiltered ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing text-teal-300/80 hover:text-teal-200'} font-mono-num text-sm px-1"
+                  title="${isFiltered ? 'Limpia los filtros para reordenar' : 'Arrastra para reordenar'}"
+                >⋮⋮</span>
+                <span class="font-mono-num text-[11px] text-gray-400">${idx + 1}</span>
+              </div>
+            </td>
             <td>
               <div class="font-semibold text-white">${escapeHtml(item._track.Titulo || 'Sin título')}</div>
             </td>
@@ -2311,17 +2367,54 @@
               ${escapeHtml(item.Feedback_AR || item._track.Notas_Produccion || 'Sin notas todavía.')}
             </td>
             <td class="text-right whitespace-nowrap">
-              <button
-                type="button"
-                data-action="edit"
-                data-envio-id="${escapeHtml(item.Envio_ID)}"
-                class="px-2.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono-num text-[11px] font-semibold transition"
-              >
-                Asignar Sello / Editar
-              </button>
+              <div class="inline-flex items-center gap-1.5">
+                ${
+                  !isFiltered && workingList.length > 1
+                    ? `<button
+                        type="button"
+                        data-action="move-up"
+                        data-envio-id="${escapeHtml(item.Envio_ID)}"
+                        ${idx === 0 ? 'disabled' : ''}
+                        class="px-1.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-borderline font-mono-num text-[11px] disabled:opacity-30"
+                        title="Subir prioridad"
+                      >↑</button>
+                      <button
+                        type="button"
+                        data-action="move-down"
+                        data-envio-id="${escapeHtml(item.Envio_ID)}"
+                        ${idx === workingList.length - 1 ? 'disabled' : ''}
+                        class="px-1.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-borderline font-mono-num text-[11px] disabled:opacity-30"
+                        title="Bajar prioridad"
+                      >↓</button>`
+                    : ''
+                }
+                <button
+                  type="button"
+                  data-action="edit"
+                  data-envio-id="${escapeHtml(item.Envio_ID)}"
+                  class="px-2.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono-num text-[11px] font-semibold transition"
+                >
+                  Asignar Sello / Editar
+                </button>
+              </div>
             </td>
           </tr>
         `).join('');
+      }
+
+      async function persistWorkingOrder(orderedIds) {
+        const orderMap = new Map(orderedIds.map((id, i) => [id, i + 1]));
+        (state.data.submissions || []).forEach(s => {
+          if (orderMap.has(s.Envio_ID)) {
+            s.Orden_Working = orderMap.get(s.Envio_ID);
+          }
+        });
+        renderWorkingOnItTable();
+
+        const res = await apiPostAction('reorderWorking', { orderedIds });
+        if (res.data) state.data = res.data;
+        renderWorkingOnItTable();
+        showToast('Prioridad de Working on it guardada', 'success');
       }
 
       function syncBulkControls() {
@@ -2600,134 +2693,7 @@
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
           btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
         });
-
-        ['modal-new-submission', 'modal-edit-submission', 'modal-settings'].forEach(id => {
-          const el = document.getElementById(id);
-          el.addEventListener('click', e => {
-            if (e.target === el) closeModal(id);
-          });
-        });
-
-        document.getElementById('btn-open-new-submission').addEventListener('click', openNewSubmissionModal);
-        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
-        document.getElementById('btn-banner-settings').addEventListener('click', openSettingsModal);
-        document.getElementById('btn-reload-data').addEventListener('click', () => refreshData(true));
-
-        document.getElementById('btn-toggle-demo-inline').addEventListener('click', async () => {
-          saveConfig({ ...state.config, demoMode: !state.config.demoMode });
-          await refreshData(true);
-        });
-
-        document.getElementById('btn-sync-gmail').addEventListener('click', async () => {
-          const icon = document.getElementById('icon-sync-gmail');
-          icon.classList.add('spin-slow');
-          try {
-            const res = await apiPostAction('syncGmail');
-            if (res.data) state.data = res.data;
-            renderAll();
-            const updated = res.result && res.result.updated !== undefined ? res.result.updated : 0;
-            showToast(`Sync Gmail listo (${updated} actualizados)`, 'success');
-          } catch (err) {
-            showToast(`Error Sync Gmail: ${err.message}`, 'error');
-          } finally {
-            icon.classList.remove('spin-slow');
-          }
-        });
-
-        document.querySelectorAll('.kpi-card').forEach(card => {
-          card.addEventListener('click', () => {
-            const k = card.getAttribute('data-kpi-filter');
-            if (k === 'Aceptado') {
-              switchView('releases');
-              return;
-            }
-            state.kpiFilter = state.kpiFilter === k ? null : k;
-            renderKPIs();
-            renderSubmissionsTable();
-          });
-        });
-
-        document.getElementById('releases-search').addEventListener('input', renderReleasesTable);
-
-        document.getElementById('releases-tbody').addEventListener('click', e => {
-          const btn = e.target.closest('button[data-action="edit"]');
-          if (!btn) return;
-          openEditSubmissionModal(btn.getAttribute('data-envio-id'));
-        });
-
-        document.getElementById('filter-search').addEventListener('input', e => {
-          state.filters.search = e.target.value;
-          renderSubmissionsTable();
-          renderWorkingOnItTable();
-        });
-
-        document.getElementById('filter-status').addEventListener('change', e => {
-          state.filters.status = e.target.value;
-          renderSubmissionsTable();
-        });
-
-        document.getElementById('filter-track').addEventListener('change', e => {
-          state.filters.trackId = e.target.value;
-          renderSubmissionsTable();
-          renderWorkingOnItTable();
-        });
-
-        document.getElementById('filter-label').addEventListener('change', e => {
-          state.filters.labelId = e.target.value;
-          renderSubmissionsTable();
-        });
-
-        document.getElementById('filter-sort').addEventListener('change', e => {
-          state.filters.sort = e.target.value;
-          renderSubmissionsTable();
-        });
-
-        document.getElementById('filter-show-archived').addEventListener('change', e => {
-          state.filters.showArchived = e.target.checked;
-          renderSubmissionsTable();
-        });
-
-        document.getElementById('btn-reset-filters').addEventListener('click', () => {
-          state.kpiFilter = null;
-          state.filters = {
-            search: '',
-            status: 'ALL',
-            trackId: 'ALL',
-            labelId: 'ALL',
-            sort: 'DATE_DESC',
-            showArchived: false
-          };
-          document.getElementById('filter-search').value = '';
-          document.getElementById('filter-status').value = 'ALL';
-          document.getElementById('filter-track').value = 'ALL';
-          document.getElementById('filter-label').value = 'ALL';
-          document.getElementById('filter-sort').value = 'DATE_DESC';
-          document.getElementById('filter-show-archived').checked = false;
-          renderKPIs();
-          renderSubmissionsTable();
-          renderWorkingOnItTable();
-        });
-
-        document.getElementById('select-all-submissions').addEventListener('change', e => {
-          document.querySelectorAll('.row-checkbox').forEach(cb => {
-            const id = cb.getAttribute('data-envio-id');
-            cb.checked = e.target.checked;
-            if (e.target.checked) state.selectedIds.add(id);
-            else state.selectedIds.delete(id);
-          });
-          syncBulkControls();
-        });
-
-        document.getElementById('submissions-tbody').addEventListener('change', e => {
-          if (e.target.classList.contains('row-checkbox')) {
-            const id = e.target.getAttribute('data-envio-id');
-            if (e.target.checked) state.selectedIds.add(id);
-            else state.selectedIds.delete(id);
-            syncBulkControls();
-          }
-        });
-
-        document.getElementById('submissions-tbody').addEventListener('click', async e => {
+        document.getElementById('working-tbody').addEventListener('click', async e => {
           const btn = e.target.closest('button[data-action]');
           if (!btn) return;
           const action = btn.getAttribute('data-action');
@@ -2735,29 +2701,156 @@
 
           if (action === 'edit') {
             openEditSubmissionModal(envioId);
-          } else if (action === 'followup') {
-            const res = await apiPostAction('logFollowUp', { envioId, createDraft: true });
-            if (res.data) state.data = res.data;
-            renderAll();
-            showToast('Follow-up registrado', 'success');
+            return;
+          }
+
+          if (action === 'move-up' || action === 'move-down') {
+            const rows = Array.from(document.querySelectorAll('#working-tbody tr.working-row'));
+            const ids = rows.map(r => r.getAttribute('data-envio-id'));
+            const idx = ids.indexOf(envioId);
+            if (idx === -1) return;
+            const targetIdx = action === 'move-up' ? idx - 1 : idx + 1;
+            if (targetIdx < 0 || targetIdx >= ids.length) return;
+            const [moved] = ids.splice(idx, 1);
+            ids.splice(targetIdx, 0, moved);
+            await persistWorkingOrder(ids);
           }
         });
 
-        document.getElementById('btn-bulk-archive').addEventListener('click', async () => {
-          const ids = Array.from(state.selectedIds);
-          if (!ids.length) return;
-          const res = await apiPostAction('bulkArchive', { envioIds: ids });
-          if (res.data) state.data = res.data;
-          state.selectedIds.clear();
-          document.getElementById('select-all-submissions').checked = false;
-          renderAll();
-          showToast(`${ids.length} envíos archivados`, 'success');
+        /* Drag & Drop en Working on it (Ratón + Táctil) */
+        const workingTbody = document.getElementById('working-tbody');
+
+        workingTbody.addEventListener('dragstart', e => {
+          const row = e.target.closest('tr.working-row[draggable="true"]');
+          if (!row) return;
+          state.draggedWorkingId = row.getAttribute('data-envio-id');
+          row.classList.add('dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', state.draggedWorkingId);
+          }
         });
 
-        document.getElementById('working-tbody').addEventListener('click', e => {
-          const btn = e.target.closest('button[data-action="edit"]');
-          if (!btn) return;
-          openEditSubmissionModal(btn.getAttribute('data-envio-id'));
+        workingTbody.addEventListener('dragover', e => {
+          if (!state.draggedWorkingId) return;
+          const targetRow = e.target.closest('tr.working-row[draggable="true"]');
+          if (!targetRow) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+
+          workingTbody.querySelectorAll('tr.working-row').forEach(r => {
+            r.classList.remove('drag-over-top', 'drag-over-bottom');
+          });
+
+          if (targetRow.getAttribute('data-envio-id') === state.draggedWorkingId) return;
+          const rect = targetRow.getBoundingClientRect();
+          const isAfter = (e.clientY - rect.top) > rect.height / 2;
+          targetRow.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+        });
+
+        workingTbody.addEventListener('dragleave', e => {
+          const targetRow = e.target.closest('tr.working-row');
+          if (targetRow && !targetRow.contains(e.relatedTarget)) {
+            targetRow.classList.remove('drag-over-top', 'drag-over-bottom');
+          }
+        });
+
+        workingTbody.addEventListener('dragend', () => {
+          state.draggedWorkingId = null;
+          workingTbody.querySelectorAll('tr.working-row').forEach(r => {
+            r.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+          });
+        });
+
+        workingTbody.addEventListener('drop', async e => {
+          e.preventDefault();
+          const targetRow = e.target.closest('tr.working-row[draggable="true"]');
+          const draggedId = state.draggedWorkingId;
+          state.draggedWorkingId = null;
+
+          workingTbody.querySelectorAll('tr.working-row').forEach(r => {
+            r.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+          });
+
+          if (!draggedId || !targetRow) return;
+          const targetId = targetRow.getAttribute('data-envio-id');
+          if (draggedId === targetId) return;
+
+          const rows = Array.from(workingTbody.querySelectorAll('tr.working-row'));
+          const ids = rows.map(r => r.getAttribute('data-envio-id'));
+          const fromIdx = ids.indexOf(draggedId);
+          if (fromIdx === -1) return;
+
+          const rect = targetRow.getBoundingClientRect();
+          const insertAfter = (e.clientY - rect.top) > rect.height / 2;
+
+          ids.splice(fromIdx, 1);
+          let toIdx = ids.indexOf(targetId);
+          if (toIdx === -1) return;
+          if (insertAfter) toIdx += 1;
+          ids.splice(toIdx, 0, draggedId);
+
+          await persistWorkingOrder(ids);
+        });
+
+        /* Soporte táctil para arrastrar filas en Working on it */
+        let touchDragRow = null;
+        workingTbody.addEventListener('touchstart', e => {
+          const row = e.target.closest('tr.working-row[draggable="true"]');
+          if (!row || e.target.closest('button, a')) return;
+          touchDragRow = row;
+          row.classList.add('dragging');
+        }, { passive: true });
+
+        workingTbody.addEventListener('touchmove', e => {
+          if (!touchDragRow) return;
+          const touch = e.touches[0];
+          const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetRow = elUnder ? elUnder.closest('tr.working-row[draggable="true"]') : null;
+
+          workingTbody.querySelectorAll('tr.working-row').forEach(r => {
+            r.classList.remove('drag-over-top', 'drag-over-bottom');
+          });
+
+          if (targetRow && targetRow !== touchDragRow) {
+            e.preventDefault();
+            const rect = targetRow.getBoundingClientRect();
+            const isAfter = (touch.clientY - rect.top) > rect.height / 2;
+            targetRow.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+          }
+        }, { passive: false });
+
+        workingTbody.addEventListener('touchend', async e => {
+          if (!touchDragRow) return;
+          const draggedId = touchDragRow.getAttribute('data-envio-id');
+          touchDragRow.classList.remove('dragging');
+          touchDragRow = null;
+
+          const overTop = workingTbody.querySelector('tr.working-row.drag-over-top');
+          const overBottom = workingTbody.querySelector('tr.working-row.drag-over-bottom');
+          const targetRow = overTop || overBottom;
+          const insertAfter = Boolean(overBottom);
+
+          workingTbody.querySelectorAll('tr.working-row').forEach(r => {
+            r.classList.remove('drag-over-top', 'drag-over-bottom');
+          });
+
+          if (!targetRow) return;
+          const targetId = targetRow.getAttribute('data-envio-id');
+          if (!targetId || draggedId === targetId) return;
+
+          const rows = Array.from(workingTbody.querySelectorAll('tr.working-row'));
+          const ids = rows.map(r => r.getAttribute('data-envio-id'));
+          const fromIdx = ids.indexOf(draggedId);
+          if (fromIdx === -1) return;
+
+          ids.splice(fromIdx, 1);
+          let toIdx = ids.indexOf(targetId);
+          if (toIdx === -1) return;
+          if (insertAfter) toIdx += 1;
+          ids.splice(toIdx, 0, draggedId);
+
+          await persistWorkingOrder(ids);
         });
 
         document.getElementById('toggle-new-track').addEventListener('change', e => {

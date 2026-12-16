@@ -2379,6 +2379,166 @@
         }
       }
 
+      function syncBulkControls() {
+        const count = state.selectedIds.size;
+        const label = document.getElementById('bulk-selected-label');
+        const btn = document.getElementById('btn-bulk-archive');
+        if (!label || !btn) return;
+        label.textContent = `${count} seleccionados`;
+        label.classList.toggle('hidden', count === 0);
+        btn.disabled = count === 0;
+      }
+
+      function getOrderedWorkingItems() {
+        const { trackMap } = getMaps();
+        const q = state.filters.search.trim().toLowerCase();
+
+        let workingList = (state.data.submissions || [])
+          .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
+          .map((sub, idx) => ({
+            ...sub,
+            _track: trackMap[sub.Track_ID] || {},
+            _fallbackIdx: idx
+          }));
+
+        workingList.sort((a, b) => {
+          const oa = Number(a.Orden_Working);
+          const ob = Number(b.Orden_Working);
+          const hasA = !isNaN(oa) && oa > 0;
+          const hasB = !isNaN(ob) && ob > 0;
+          if (hasA && hasB && oa !== ob) return oa - ob;
+          if (hasA && !hasB) return -1;
+          if (!hasA && hasB) return 1;
+          return a._fallbackIdx - b._fallbackIdx;
+        });
+
+        if (state.filters.trackId !== 'ALL') {
+          workingList = workingList.filter(i => i.Track_ID === state.filters.trackId);
+        }
+
+        if (q) {
+          workingList = workingList.filter(i => {
+            const text = [
+              i._track.Titulo,
+              i._track.Tonalidad,
+              i._track.Genero,
+              i._track.Notas_Produccion,
+              i.Feedback_AR
+            ].join(' ').toLowerCase();
+            return text.includes(q);
+          });
+        }
+
+        return workingList;
+      }
+
+      function renderWorkingOnItTable() {
+        const tbody = document.getElementById('working-tbody');
+        const countBadge = document.getElementById('working-summary-count');
+        const workingList = getOrderedWorkingItems();
+
+        countBadge.textContent = workingList.length;
+
+        if (!workingList.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6" class="text-center py-6 text-gray-500 font-mono-num text-xs">
+                No hay demos en Working on it. Usa "+ Nuevo Envío" sin sello ni enlace para añadir una idea o WIP.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = workingList.map((item, idx) => `
+          <tr
+            class="working-row select-none"
+            draggable="true"
+            data-envio-id="${escapeHtml(item.Envio_ID)}"
+          >
+            <td class="text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5 font-mono-num text-xs text-gray-400">
+                <span class="cursor-grab active:cursor-grabbing text-teal-400/80 hover:text-teal-300 px-1 text-sm" title="Arrastra para reordenar">⋮⋮</span>
+                <span>${idx + 1}</span>
+              </div>
+            </td>
+            <td>
+              <div class="font-semibold text-white">${escapeHtml(item._track.Titulo || 'Sin título')}</div>
+            </td>
+            <td class="font-mono-num text-xs text-gray-300">
+              ${escapeHtml(item._track.BPM || '—')} BPM · ${escapeHtml(item._track.Tonalidad || '—')} · ${escapeHtml(item._track.Genero || '—')}
+            </td>
+            <td>${statusBadgeHtml('Working on it')}</td>
+            <td class="max-w-[380px] text-xs text-gray-300">
+              ${escapeHtml(item.Feedback_AR || item._track.Notas_Produccion || 'Sin notas todavía.')}
+            </td>
+            <td class="text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  data-action="move-up"
+                  data-envio-id="${escapeHtml(item.Envio_ID)}"
+                  ${idx === 0 ? 'disabled' : ''}
+                  class="px-1.5 py-1 rounded bg-elevated hover:bg-[#222b3b] text-gray-300 border border-borderline font-mono-num text-[11px] disabled:opacity-30"
+                  title="Subir prioridad"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  data-action="move-down"
+                  data-envio-id="${escapeHtml(item.Envio_ID)}"
+                  ${idx === workingList.length - 1 ? 'disabled' : ''}
+                  class="px-1.5 py-1 rounded bg-elevated hover:bg-[#222b3b] text-gray-300 border border-borderline font-mono-num text-[11px] disabled:opacity-30"
+                  title="Bajar prioridad"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  data-action="edit"
+                  data-envio-id="${escapeHtml(item.Envio_ID)}"
+                  class="ml-1 px-2.5 py-1 rounded bg-elevated hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 font-mono-num text-[11px] font-semibold transition"
+                >
+                  Asignar Sello / Editar
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      async function persistWorkingOrder(orderedVisibleIds) {
+        const allWorking = (state.data.submissions || [])
+          .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
+          .sort((a, b) => (Number(a.Orden_Working) || 9999) - (Number(b.Orden_Working) || 9999));
+
+        const visibleSet = new Set(orderedVisibleIds);
+        const remainingIds = allWorking
+          .map(s => s.Envio_ID)
+          .filter(id => !visibleSet.has(id));
+
+        const fullOrderedIds = [...orderedVisibleIds, ...remainingIds];
+
+        fullOrderedIds.forEach((id, idx) => {
+          const sub = (state.data.submissions || []).find(s => s.Envio_ID === id);
+          if (sub) sub.Orden_Working = idx + 1;
+        });
+
+        renderWorkingOnItTable();
+
+        try {
+          const res = await apiPostAction('reorderWorking', { orderedIds: fullOrderedIds });
+          if (res.data) {
+            state.data = res.data;
+            renderWorkingOnItTable();
+          }
+          showToast('Orden de Working on it guardado', 'success');
+        } catch (err) {
+          showToast(`Error guardando orden: ${err.message}`, 'error');
+        }
+      }
+
       function renderTracksView() {
         const tbody = document.getElementById('tracks-tbody');
         const { labelMap } = getMaps();
@@ -2803,6 +2963,26 @@
 
         /* Drag & Drop en Working on it (Ratón + Táctil) */
         const workingTbody = document.getElementById('working-tbody');
+
+        workingTbody.addEventListener('click', async e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const envioId = btn.getAttribute('data-envio-id');
+
+          if (action === 'edit') {
+            openEditSubmissionModal(envioId);
+          } else if (action === 'move-up' || action === 'move-down') {
+            const rows = Array.from(workingTbody.querySelectorAll('tr.working-row'));
+            const ids = rows.map(r => r.getAttribute('data-envio-id'));
+            const idx = ids.indexOf(envioId);
+            if (idx === -1) return;
+            const swapIdx = action === 'move-up' ? idx - 1 : idx + 1;
+            if (swapIdx < 0 || swapIdx >= ids.length) return;
+            [ids[idx], ids[swapIdx]] = [ids[swapIdx], ids[idx]];
+            await persistWorkingOrder(ids);
+          }
+        });
 
         workingTbody.addEventListener('dragstart', e => {
           const row = e.target.closest('tr.working-row[draggable="true"]');

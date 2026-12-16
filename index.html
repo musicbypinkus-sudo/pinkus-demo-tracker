@@ -2693,6 +2693,160 @@
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
           btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
         });
+
+        ['modal-new-submission', 'modal-edit-submission', 'modal-settings'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('click', e => {
+            if (e.target === el) closeModal(id);
+          });
+        });
+
+        document.getElementById('btn-open-new-submission').addEventListener('click', openNewSubmissionModal);
+        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-banner-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-reload-data').addEventListener('click', () => refreshData(true));
+
+        document.getElementById('btn-toggle-demo-inline').addEventListener('click', async () => {
+          saveConfig({ ...state.config, demoMode: !state.config.demoMode });
+          await refreshData(true);
+        });
+
+        document.getElementById('btn-sync-gmail').addEventListener('click', async () => {
+          const icon = document.getElementById('icon-sync-gmail');
+          icon.classList.add('spin-slow');
+          try {
+            const res = await apiPostAction('syncGmail');
+            if (res.data) state.data = res.data;
+            renderAll();
+            const updated = res.result && res.result.updated !== undefined ? res.result.updated : 0;
+            showToast(`Sync Gmail listo (${updated} actualizados)`, 'success');
+          } catch (err) {
+            showToast(`Error Sync Gmail: ${err.message}`, 'error');
+          } finally {
+            icon.classList.remove('spin-slow');
+          }
+        });
+
+        document.querySelectorAll('.kpi-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const k = card.getAttribute('data-kpi-filter');
+            if (k === 'Aceptado') {
+              switchView('releases');
+              return;
+            }
+            state.kpiFilter = state.kpiFilter === k ? null : k;
+            renderKPIs();
+            renderSubmissionsTable();
+          });
+        });
+
+        document.getElementById('filter-search').addEventListener('input', e => {
+          state.filters.search = e.target.value;
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
+
+        document.getElementById('filter-status').addEventListener('change', e => {
+          state.filters.status = e.target.value;
+          renderSubmissionsTable();
+        });
+
+        document.getElementById('filter-track').addEventListener('change', e => {
+          state.filters.trackId = e.target.value;
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
+
+        document.getElementById('filter-label').addEventListener('change', e => {
+          state.filters.labelId = e.target.value;
+          renderSubmissionsTable();
+        });
+
+        document.getElementById('filter-sort').addEventListener('change', e => {
+          state.filters.sort = e.target.value;
+          renderSubmissionsTable();
+        });
+
+        document.getElementById('filter-show-archived').addEventListener('change', e => {
+          state.filters.showArchived = e.target.checked;
+          renderSubmissionsTable();
+        });
+
+        document.getElementById('btn-reset-filters').addEventListener('click', () => {
+          state.kpiFilter = null;
+          state.filters = {
+            search: '',
+            status: 'ALL',
+            trackId: 'ALL',
+            labelId: 'ALL',
+            sort: 'DATE_DESC',
+            showArchived: false
+          };
+          document.getElementById('filter-search').value = '';
+          document.getElementById('filter-status').value = 'ALL';
+          document.getElementById('filter-track').value = 'ALL';
+          document.getElementById('filter-label').value = 'ALL';
+          document.getElementById('filter-sort').value = 'DATE_DESC';
+          document.getElementById('filter-show-archived').checked = false;
+          renderKPIs();
+          renderSubmissionsTable();
+          renderWorkingOnItTable();
+        });
+
+        document.getElementById('select-all-submissions').addEventListener('change', e => {
+          document.querySelectorAll('.row-checkbox').forEach(cb => {
+            const id = cb.getAttribute('data-envio-id');
+            cb.checked = e.target.checked;
+            if (e.target.checked) state.selectedIds.add(id);
+            else state.selectedIds.delete(id);
+          });
+          syncBulkControls();
+        });
+
+        document.getElementById('submissions-tbody').addEventListener('change', e => {
+          if (e.target.classList.contains('row-checkbox')) {
+            const id = e.target.getAttribute('data-envio-id');
+            if (e.target.checked) state.selectedIds.add(id);
+            else state.selectedIds.delete(id);
+            syncBulkControls();
+          }
+        });
+
+        document.getElementById('btn-bulk-archive').addEventListener('click', async () => {
+          const envioIds = Array.from(state.selectedIds);
+          if (!envioIds.length) return;
+          const res = await apiPostAction('bulkArchive', { envioIds });
+          state.selectedIds.clear();
+          document.getElementById('select-all-submissions').checked = false;
+          if (res.data) state.data = res.data;
+          renderAll();
+          showToast(`${envioIds.length} envíos archivados`, 'success');
+        });
+
+        document.getElementById('submissions-tbody').addEventListener('click', async e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const envioId = btn.getAttribute('data-envio-id');
+
+          if (action === 'edit') {
+            openEditSubmissionModal(envioId);
+          } else if (action === 'followup') {
+            const res = await apiPostAction('logFollowUp', { envioId, createDraft: true });
+            if (res.data) state.data = res.data;
+            renderAll();
+            showToast('Follow-up registrado', 'success');
+          }
+        });
+
+        document.getElementById('releases-search').addEventListener('input', renderReleasesTable);
+
+        document.getElementById('releases-tbody').addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action="edit"]');
+          if (!btn) return;
+          openEditSubmissionModal(btn.getAttribute('data-envio-id'));
+        });
+
         document.getElementById('working-tbody').addEventListener('click', async e => {
           const btn = e.target.closest('button[data-action]');
           if (!btn) return;

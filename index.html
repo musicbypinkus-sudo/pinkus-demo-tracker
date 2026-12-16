@@ -94,6 +94,12 @@
       border-color: rgba(20, 184, 166, 0.32);
     }
 
+    .badge-ready {
+      background: rgba(99, 102, 241, 0.16);
+      color: #a5b4fc;
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
     .badge-borrador {
       background: rgba(148, 163, 184, 0.12);
       color: #cbd5e1;
@@ -526,20 +532,20 @@
         </div>
       </div>
 
-      <!-- Bloque 2 (separado): Demos en Working on it -->
+      <!-- Bloque 2 (separado): Demos en Working on it & Ready -->
       <div id="working-on-it-section" class="bg-surface border border-teal-500/30 rounded-xl overflow-hidden">
         <div class="px-4 py-3 border-b border-borderline flex flex-wrap items-center justify-between gap-2 bg-[#121922]">
           <div class="flex items-center gap-2.5">
             <span class="w-2 h-2 rounded-full bg-teal-400"></span>
             <h2 class="text-xs font-bold uppercase tracking-wider text-teal-300">
-              Working on it · Demos en producción / Sin sello asignado
+              Working on it &amp; Ready · En estudio / Listas en recámara
             </h2>
             <span id="working-summary-count" class="font-mono-num text-[11px] px-2 py-0.5 rounded bg-canvas text-teal-300 border border-teal-500/25">
               0
             </span>
           </div>
           <span class="text-[11px] text-gray-400">
-            Arrastra desde <strong class="text-teal-300 font-mono-num">⋮⋮</strong> para priorizar · Cuando decidas sello y link, pulsa <strong class="text-gray-200">Asignar Sello / Editar</strong>.
+            Arrastra desde <strong class="text-teal-300 font-mono-num">⋮⋮</strong> para priorizar · Marca <strong class="text-indigo-300">Ready</strong> cuando esté acabada en recámara o asigna sello para enviarla.
           </span>
         </div>
         <div class="overflow-x-auto">
@@ -1179,6 +1185,7 @@
             class="w-full px-3 py-2 rounded-lg bg-canvas border border-borderline text-xs text-white"
           >
             <option value="Working on it">Working on it</option>
+            <option value="Ready">Ready</option>
             <option value="Borrador">Borrador</option>
             <option value="Enviado">Enviado</option>
             <option value="Escuchado/Pendiente">Escuchado/Pendiente</option>
@@ -1805,14 +1812,14 @@
         if (action === 'updateSubmission') {
           const sub = db.submissions.find(s => s.Envio_ID === payload.envioId);
           if (sub) {
-            const wasWorking = sub.Estado === 'Working on it';
+            const wasInStudioPool = sub.Estado === 'Working on it' || sub.Estado === 'Ready';
             if (payload.selloId !== undefined) sub.Sello_ID = payload.selloId;
             if (payload.estado !== undefined) sub.Estado = payload.estado;
             if (payload.soundCloudUrl !== undefined) sub.SoundCloud_URL = payload.soundCloudUrl;
             if (payload.fechaRelease !== undefined) sub.Fecha_Release = payload.fechaRelease;
             if (payload.veredictoAuto !== undefined) sub.Veredicto_Auto = payload.veredictoAuto;
             if (payload.feedbackAR !== undefined) sub.Feedback_AR = payload.feedbackAR;
-            if (wasWorking && sub.Estado !== 'Working on it' && sub.Estado !== 'Borrador' && !sub.Fecha_Envio) {
+            if (wasInStudioPool && sub.Estado !== 'Working on it' && sub.Estado !== 'Ready' && sub.Estado !== 'Borrador' && !sub.Fecha_Envio) {
               sub.Fecha_Envio = today;
               if (!sub.Gmail_Thread_ID && sub.Sello_ID) {
                 sub.Gmail_Thread_ID = `thr_${sub.Envio_ID.toLowerCase()}_linked`;
@@ -1860,11 +1867,12 @@
             }
           });
 
+          const isStudioPool = s => (s.Estado === 'Working on it' || s.Estado === 'Ready') && !isArchived(s);
           const workingSorted = db.submissions
-            .filter(s => s.Estado === 'Working on it' && !isArchived(s))
+            .filter(isStudioPool)
             .sort((a, b) => (Number(a.Orden_Working) || 9999) - (Number(b.Orden_Working) || 9999));
 
-          const others = db.submissions.filter(s => !(s.Estado === 'Working on it' && !isArchived(s)));
+          const others = db.submissions.filter(s => !isStudioPool(s));
           db.submissions = [...others, ...workingSorted];
           return { reordered: orderedIds.length };
         }
@@ -1937,6 +1945,7 @@
       function statusBadgeHtml(estado) {
         const map = {
           'Working on it': 'badge-working',
+          'Ready': 'badge-ready',
           'Borrador': 'badge-borrador',
           'Enviado': 'badge-enviado',
           'Escuchado/Pendiente': 'badge-escuchado',
@@ -1991,7 +2000,7 @@
 
       function updateNavCounts() {
         const allSubs = state.data.submissions || [];
-        const activePitchingSubs = allSubs.filter(s => !isArchived(s) && s.Estado !== 'Working on it' && s.Estado !== 'Aceptado');
+        const activePitchingSubs = allSubs.filter(s => !isArchived(s) && s.Estado !== 'Working on it' && s.Estado !== 'Ready' && s.Estado !== 'Aceptado');
         const releaseSubs = allSubs.filter(s => !isArchived(s) && s.Estado === 'Aceptado');
         document.getElementById('nav-count-submissions').textContent = activePitchingSubs.length;
         document.getElementById('nav-count-releases').textContent = releaseSubs.length;
@@ -2001,7 +2010,7 @@
 
       function renderKPIs() {
         const allNonArchived = (state.data.submissions || []).filter(s => !isArchived(s));
-        const pitchingSubs = allNonArchived.filter(s => s.Estado !== 'Working on it' && s.Estado !== 'Aceptado');
+        const pitchingSubs = allNonArchived.filter(s => s.Estado !== 'Working on it' && s.Estado !== 'Ready' && s.Estado !== 'Aceptado');
         document.getElementById('kpi-active').textContent =
           pitchingSubs.filter(s => ['Enviado', 'Escuchado/Pendiente', 'Follow-up'].includes(s.Estado)).length;
         document.getElementById('kpi-stale').textContent =
@@ -2045,7 +2054,7 @@
         const q = state.filters.search.trim().toLowerCase();
 
         let list = (state.data.submissions || [])
-          .filter(sub => sub.Estado !== 'Working on it' && sub.Estado !== 'Aceptado')
+          .filter(sub => sub.Estado !== 'Working on it' && sub.Estado !== 'Ready' && sub.Estado !== 'Aceptado')
           .map(sub => {
             const track = trackMap[sub.Track_ID] || {};
             const label = labelMap[sub.Sello_ID] || {};
@@ -2394,7 +2403,7 @@
         const q = state.filters.search.trim().toLowerCase();
 
         let workingList = (state.data.submissions || [])
-          .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
+          .filter(sub => (sub.Estado === 'Working on it' || sub.Estado === 'Ready') && !isArchived(sub))
           .map((sub, idx) => ({
             ...sub,
             _track: trackMap[sub.Track_ID] || {},
@@ -2423,6 +2432,7 @@
               i._track.Tonalidad,
               i._track.Genero,
               i._track.Notas_Produccion,
+              i.Estado,
               i.Feedback_AR
             ].join(' ').toLowerCase();
             return text.includes(q);
@@ -2443,7 +2453,7 @@
           tbody.innerHTML = `
             <tr>
               <td colspan="6" class="text-center py-6 text-gray-500 font-mono-num text-xs">
-                No hay demos en Working on it. Usa "+ Nuevo Envío" sin sello ni enlace para añadir una idea o WIP.
+                No hay demos en Working on it o Ready. Usa "+ Nuevo Envío" sin sello ni enlace para añadir una demo.
               </td>
             </tr>
           `;
@@ -2468,7 +2478,7 @@
             <td class="font-mono-num text-xs text-gray-300">
               ${escapeHtml(item._track.BPM || '—')} BPM · ${escapeHtml(item._track.Tonalidad || '—')} · ${escapeHtml(item._track.Genero || '—')}
             </td>
-            <td>${statusBadgeHtml('Working on it')}</td>
+            <td>${statusBadgeHtml(item.Estado || 'Working on it')}</td>
             <td class="max-w-[380px] text-xs text-gray-300">
               ${escapeHtml(item.Feedback_AR || item._track.Notas_Produccion || 'Sin notas todavía.')}
             </td>
@@ -2510,7 +2520,7 @@
 
       async function persistWorkingOrder(orderedVisibleIds) {
         const allWorking = (state.data.submissions || [])
-          .filter(sub => sub.Estado === 'Working on it' && !isArchived(sub))
+          .filter(sub => (sub.Estado === 'Working on it' || sub.Estado === 'Ready') && !isArchived(sub))
           .sort((a, b) => (Number(a.Orden_Working) || 9999) - (Number(b.Orden_Working) || 9999));
 
         const visibleSet = new Set(orderedVisibleIds);
@@ -2566,7 +2576,7 @@
             ? `<div class="flex flex-wrap items-center gap-1.5">` +
               subs.map(s => {
                 const lbl = labelMap[s.Sello_ID] || {};
-                const labelName = lbl.Sello_Sublabel || (s.Estado === 'Working on it' ? 'WIP' : 'Sin sello');
+                const labelName = lbl.Sello_Sublabel || (s.Estado === 'Working on it' ? 'WIP' : s.Estado === 'Ready' ? 'Ready' : 'Sin sello');
                 return `
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-canvas border border-borderline text-[11px]">
                     <span class="text-gray-200 font-medium">${escapeHtml(labelName)}</span>
